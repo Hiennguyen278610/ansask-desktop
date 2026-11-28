@@ -31,7 +31,7 @@ interface SessionState {
 
   start: (s: StartSessionInput, opts?: { answers?: Record<Id, Id | null>; firstTry?: Record<Id, boolean>; index?: number }) => void;
   select: (qId: Id, oId: Id) => void;
-  confirm: () => 'correct' | 'wrong' | 'finished';
+  confirm: (verified?: boolean) => 'correct' | 'wrong' | 'finished';
   reset: () => void;
 }
 
@@ -65,14 +65,14 @@ export const useSessionStore = create<SessionState>((set, get) => ({
       wrongHint: false,
     })),
 
-  confirm: () => {
+  confirm: (verified) => {
     const { session, answers, firstTry, index } = get();
     if (!session) return 'wrong';
     const q = session.questions[index];
     if (!q) return 'finished';
 
     const selected = answers[q.id] ?? null;
-    const isCorrect = q.options.find((o) => o.id === selected)?.isCorrect === true;
+    const isCorrect = verified ?? (q.options.find((o) => o.id === selected)?.isCorrect === true);
 
     const nextFirstTry =
       firstTry[q.id] === undefined ? { ...firstTry, [q.id]: isCorrect } : firstTry;

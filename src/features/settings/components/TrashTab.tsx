@@ -9,6 +9,7 @@ import { ConfirmDialog } from '@/shared/components/feedback/ConfirmDialog';
 import { EmptyState } from '@/shared/components/feedback/EmptyState';
 import { Button } from '@/shared/components/ui/button';
 import { cn } from '@/shared/lib/cn';
+import { useWebPermission } from '@/shared/api/web-account';
 
 function TrashScrollWrapper({
   fullPage,
@@ -29,12 +30,20 @@ function TrashScrollWrapper({
 }
 
 export function TrashTab({ fullPage = false }: { fullPage?: boolean }) {
+  const canSee = useWebPermission('trash.view');
+  if (!canSee) return <EmptyState title="Bạn chưa có quyền xem thùng rác" />;
+  return <TrashContents fullPage={fullPage} />;
+}
+
+function TrashContents({ fullPage }: { fullPage: boolean }) {
   const [kind, setKind] = useState<'subject' | 'exam'>('subject');
   const [purgeTarget, setPurgeTarget] = useState<TrashItem | null>(null);
 
   const q = useTrashList(kind);
   const restore = useRestoreTrash();
   const purge = usePurgeTrash();
+  const canRestore = useWebPermission('trash.restore');
+  const canPurge = useWebPermission('trash.purge');
 
   return (
     <div className={cn('flex flex-col', !fullPage && 'h-full')}>
@@ -74,8 +83,9 @@ export function TrashTab({ fullPage = false }: { fullPage?: boolean }) {
           getKey={(item) => item.id}
           hasNextPage={q.hasNextPage}
           isFetchingNextPage={q.isFetchingNextPage}
-          isError={q.isFetchNextPageError}
+          isError={q.isError}
           fetchNextPage={q.fetchNextPage}
+          retry={() => void q.refetch()}
           isLoading={q.isLoading}
           empty={<EmptyState title="Thùng rác trống" description="Chưa có mục nào bị xóa." />}
           renderItem={(item) => (
@@ -88,7 +98,7 @@ export function TrashTab({ fullPage = false }: { fullPage?: boolean }) {
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                <Button
+                {canRestore && <Button
                   size="sm"
                   variant="outline"
                   disabled={restore.isPending}
@@ -101,15 +111,15 @@ export function TrashTab({ fullPage = false }: { fullPage?: boolean }) {
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   Khôi phục
-                </Button>
-                <Button
+                </Button>}
+                {canPurge && <Button
                   size="sm"
                   variant="destructive"
                   onClick={() => setPurgeTarget(item)}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   Xóa vĩnh viễn
-                </Button>
+                </Button>}
               </div>
             </div>
           )}
@@ -117,7 +127,7 @@ export function TrashTab({ fullPage = false }: { fullPage?: boolean }) {
       </TrashScrollWrapper>
 
       <ConfirmDialog
-        open={purgeTarget !== null}
+        open={canPurge && purgeTarget !== null}
         onOpenChange={(open) => {
           if (!open) setPurgeTarget(null);
         }}

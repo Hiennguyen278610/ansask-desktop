@@ -4,6 +4,7 @@ import { useCursorInfiniteQuery } from '@/shared/hooks/useCursorInfiniteQuery';
 import { invalidate } from '../invalidate';
 import { attemptKeys } from '../attempt/keys';
 import { questionService } from '../question/service';
+import { sessionKeys } from '../session/keys';
 import { statsKeys } from '../stats/keys';
 import { subjectKeys } from '../subject/keys';
 import { trashKeys } from '../trash/keys';
@@ -22,13 +23,19 @@ export const useExam = (id: Id) =>
   useQuery({
     queryKey: examKeys.detail(id),
     queryFn: () => examService.get(id),
+    enabled: Boolean(id),
   });
 
-export const useExamQuestions = (examId: Id) =>
+export const useExamQuestions = (examId: Id, enabled = true) =>
   useQuery({
     queryKey: examKeys.questions(examId),
     queryFn: () => questionService.listAll(examId),
+    enabled: Boolean(examId) && enabled,
   });
+
+export const useExamReview = (examId: Id, enabled: boolean) => useQuery({
+  queryKey: examKeys.review(examId), queryFn: () => questionService.review(examId), enabled: Boolean(examId) && enabled,
+});
 
 export function useCreateExam(subjectId: Id) {
   const qc = useQueryClient();
@@ -49,6 +56,7 @@ export function useUpdateExam(subjectId: Id, examId: Id) {
         examKeys.lists(),
         examKeys.detail(examId),
         examKeys.questions(examId),
+        sessionKeys.detail(examId),
         subjectKeys.lists(),
         statsKeys.all,
       ]),
@@ -75,6 +83,6 @@ export function useDeleteExam() {
   return useMutation({
     mutationFn: (id: Id) => examService.softDelete(id),
     onSuccess: () =>
-      invalidate(qc, [examKeys.lists(), subjectKeys.lists(), trashKeys.all, statsKeys.all]),
+      invalidate(qc, [examKeys.lists(), sessionKeys.all, subjectKeys.lists(), trashKeys.all, statsKeys.all]),
   });
 }

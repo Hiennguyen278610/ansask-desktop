@@ -21,6 +21,7 @@ import { HistoryPage } from '@/pages/HistoryPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { SubjectListPage } from '@/pages/SubjectListPage';
 import { TrashPage } from '@/pages/TrashPage';
+import { AdminWorkspace } from '@/features/web-auth/AdminWorkspace';
 import { examKeys } from '@/services/exam/keys';
 import { examService } from '@/services/exam/service';
 import { subjectKeys } from '@/services/subject/keys';
@@ -73,6 +74,17 @@ const subjectRoute = createRoute({
   getParentRoute: () => examsRoute,
   path: '$subjectId',
   loader: async ({ params }) => {
+    if (import.meta.env.MODE === 'web') {
+      try {
+        const subject = await queryClient.query({
+          queryKey: subjectKeys.detail(params.subjectId),
+          queryFn: () => subjectService.get(params.subjectId),
+        });
+        return { subjectName: subject.name };
+      } catch {
+        return { subjectName: 'Môn học' };
+      }
+    }
     const cached = queryClient.getQueryData<InfiniteData<Page<Subject, TimeCursor>>>(
       subjectKeys.list(),
     );
@@ -108,11 +120,16 @@ const examNewRoute = createRoute({
 const examDetailRoute = createRoute({
   getParentRoute: () => subjectRoute,
   path: '$examId',
-  loader: ({ params }) =>
-    queryClient.query({
-      queryKey: examKeys.detail(params.examId),
-      queryFn: () => examService.get(params.examId),
-    }),
+  loader: async ({ params }) => {
+    try {
+      return await queryClient.query({
+        queryKey: examKeys.detail(params.examId),
+        queryFn: () => examService.get(params.examId),
+      });
+    } catch {
+      return undefined;
+    }
+  },
   staticData: {
     crumb: ({ loaderData }) => (loaderData as ExamSummary | undefined)?.title ?? 'Chi tiết đề',
   },
@@ -189,9 +206,27 @@ const takeRoute = createRoute({
   component: ExamTakingPage,
 });
 
+const adminModules = ['users', 'sessions', 'recovery'] as const;
+export type AdminModule = (typeof adminModules)[number];
+
+const adminRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: '/admin',
+  validateSearch: (search: Record<string, unknown>): { module?: AdminModule } => {
+    const value = search.module;
+    return typeof value === 'string' && (adminModules as readonly string[]).includes(value)
+      ? { module: value as AdminModule }
+      : {};
+  },
+  beforeLoad: () => { if (import.meta.env.MODE !== 'web') throw redirect({ to: '/' }); },
+  component: AdminWorkspace,
+  staticData: { crumb: () => 'Quản trị' },
+});
+
 const routeTree = rootRoute.addChildren([
   appLayoutRoute.addChildren([
     dashboardRoute,
+    adminRoute,
     examsRoute.addChildren([
       examsIndexRoute,
       subjectRoute.addChildren([

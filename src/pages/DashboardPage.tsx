@@ -41,7 +41,7 @@ export function DashboardPage() {
         <EmptyState
           icon={<BookOpen className="h-6 w-6" />}
           title="Chưa có lượt làm bài nào"
-          description="Hãy vào mục Đề bài để tạo môn học, nhập bộ đề và bắt đầu luyện tập."
+          description={import.meta.env.MODE === 'web' ? 'Vào mục Đề bài để tạo môn học, nhập bộ đề của riêng bạn hoặc luyện tập các bộ đề được chia sẻ.' : 'Hãy vào mục Đề bài để tạo môn học, nhập bộ đề và bắt đầu luyện tập.'}
           action={
             <Button asChild>
               <Link to="/exams">Đi tới Đề bài</Link>

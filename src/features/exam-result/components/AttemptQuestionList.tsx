@@ -14,6 +14,7 @@ interface AttemptQuestionListProps {
   answers: Record<Id, AnswerRecord>;
   mode: AttemptMode;
   filter: ResultFilter;
+  answersHidden?: boolean;
 }
 
 export function AttemptQuestionList({
@@ -21,6 +22,7 @@ export function AttemptQuestionList({
   answers,
   mode,
   filter,
+  answersHidden = false,
 }: AttemptQuestionListProps) {
   const scrollEl = useScrollContainer();
   const listRef = useRef<HTMLDivElement>(null);
@@ -58,6 +60,7 @@ export function AttemptQuestionList({
         const { q, index, status } = entry;
         const selectedId = answers[q.id]?.selectedOptionId ?? null;
         const flashcardWrongFinalMatch =
+          !answersHidden &&
           mode === 'flashcard' &&
           status === 'wrong' &&
           selectedId != null &&
@@ -105,7 +108,7 @@ export function AttemptQuestionList({
               <div className="mt-3 space-y-2">
                 {q.options.map((opt, oi) => {
                   const isSelected = selectedId === opt.id;
-                  const isCorrect = opt.isCorrect;
+                  const isCorrect = (!answersHidden && opt.isCorrect) || (status === 'correct' && isSelected);
 
                   let rowClass = 'border bg-transparent text-[var(--text)]';
                   let tag: string | null = null;

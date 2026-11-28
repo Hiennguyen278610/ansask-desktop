@@ -1,16 +1,24 @@
 import { Link } from '@tanstack/react-router';
 import { ChevronRight, Heart, Trash2 } from 'lucide-react';
+import { AccountTab } from '@/features/settings/components/AccountTab';
 import { GeneralTab } from '@/features/settings/components/GeneralTab';
+import { useWebPermission } from '@/shared/api/web-account';
 
 export function SettingsPage() {
+  const canSeeTrash = useWebPermission('trash.view');
   return (
     <div className="mx-auto max-w-2xl space-y-4">
+      {import.meta.env.MODE === 'web' && (
+        <section className="rounded-[var(--radius-lg)] bg-[var(--surface)] p-4 sm:p-5">
+          <AccountTab showAdminLink />
+        </section>
+      )}
       <section className="rounded-[var(--radius-lg)] bg-[var(--surface)] p-4 sm:p-5">
         <GeneralTab />
       </section>
 
       <section className="divide-y rounded-[var(--radius-lg)] bg-[var(--surface)] overflow-hidden">
-        <Link
+        {canSeeTrash && <Link
           to="/settings/trash"
           className="flex items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-[var(--surface-hover)]"
         >
@@ -26,7 +34,7 @@ export function SettingsPage() {
             </div>
           </div>
           <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-subtle)]" />
-        </Link>
+        </Link>}
 
         <Link
           to="/settings/donate"

@@ -19,6 +19,7 @@ function AiPlatformLink({ name, url }: { name: string; url: string }) {
       target="_blank"
       rel="noopener noreferrer"
       onClick={(e) => {
+        if (import.meta.env.MODE === 'web') return;
         e.preventDefault();
         void openExternalUrl(url);
       }}

@@ -36,4 +36,12 @@
   .lucide {
     stroke-width: 2.25;
   }
+
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--text);
+    -webkit-box-shadow: 0 0 0 1000px var(--surface-muted) inset;
+    transition: background-color 9999s ease-out;
+  }
 }

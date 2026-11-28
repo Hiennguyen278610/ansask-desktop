@@ -4,11 +4,11 @@ import { invalidate } from '../invalidate';
 import { sessionKeys } from './keys';
 import { sessionService, type SessionSaveInput } from './service';
 
-export const useSessionDraft = (examId: Id) =>
+export const useSessionDraft = (examId: Id, enabled = true) =>
   useQuery({
     queryKey: sessionKeys.detail(examId),
     queryFn: () => sessionService.get(examId),
-    enabled: Boolean(examId),
+    enabled: Boolean(examId) && enabled,
   });
 
 export function useSaveSessionDraft() {

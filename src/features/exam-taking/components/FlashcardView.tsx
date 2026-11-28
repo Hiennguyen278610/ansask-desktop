@@ -1,3 +1,6 @@
+import { useRef, useState } from 'react';
+import { toast } from 'sonner';
+import { sessionService } from '@/services/session/service';
 import { Button } from '@/shared/components/ui/button';
 import { cn } from '@/shared/lib/cn';
 import { useSessionStore } from '../store/session.store';
@@ -11,6 +14,8 @@ export function FlashcardView({ onFinish }: { onFinish: () => void }) {
   const wrongHint = useSessionStore((s) => s.wrongHint);
   const select = useSessionStore((s) => s.select);
   const confirm = useSessionStore((s) => s.confirm);
+  const inFlight = useRef(false);
+  const [pending, setPending] = useState(false);
 
   if (!session) return null;
   const q = session.questions[index];
@@ -18,10 +23,24 @@ export function FlashcardView({ onFinish }: { onFinish: () => void }) {
 
   const selectedId = answers[q.id] ?? null;
 
-  const handleConfirm = () => {
-    const res = confirm();
-    if (res === 'finished') {
-      onFinish();
+  const handleConfirm = async () => {
+    if (!selectedId || inFlight.current) return;
+    if (import.meta.env.MODE !== 'web') {
+      if (confirm() === 'finished') onFinish();
+      return;
+    }
+    inFlight.current = true;
+    setPending(true);
+    try {
+      const { correct } = await sessionService.checkFlashcard({ examId: session.examId, startedAt: session.startedAt, questionId: q.id, optionId: selectedId });
+      const current = useSessionStore.getState();
+      if (current.session?.startedAt !== session.startedAt || current.index !== index) return;
+      if (confirm(correct) === 'finished') onFinish();
+    } catch (failure) {
+      toast.error(failure instanceof Error ? failure.message : 'Không thể kiểm tra đáp án.');
+    } finally {
+      inFlight.current = false;
+      setPending(false);
     }
   };
 
@@ -55,6 +74,7 @@ export function FlashcardView({ onFinish }: { onFinish: () => void }) {
                     type="radio"
                     name={`flashcard-${q.id}`}
                     checked={checked}
+                    disabled={pending}
                     onChange={() => select(q.id, opt.id)}
                     className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--primary)]"
                   />
@@ -72,7 +92,7 @@ export function FlashcardView({ onFinish }: { onFinish: () => void }) {
             <p className={cn('text-sm font-medium text-[var(--destroy-text)]', !wrongHint && 'invisible')}>
               Sai rồi, thử lại lần nữa
             </p>
-            <Button type="button" disabled={selectedId == null} onClick={handleConfirm}>
+            <Button type="button" disabled={selectedId == null || pending} onClick={handleConfirm}>
               Xác nhận
             </Button>
           </div>
@@ -84,7 +104,7 @@ export function FlashcardView({ onFinish }: { onFinish: () => void }) {
         <p className={cn('text-sm font-medium text-[var(--destroy-text)]', !wrongHint && 'invisible')}>
           Sai rồi, thử lại lần nữa
         </p>
-        <Button type="button" disabled={selectedId == null} onClick={handleConfirm}>
+        <Button type="button" disabled={selectedId == null || pending} onClick={handleConfirm}>
           Xác nhận
         </Button>
       </footer>

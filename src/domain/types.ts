@@ -1,5 +1,6 @@
 export type Id = string;
 export type AttemptMode = 'quiz' | 'flashcard';
+export type ShareKind = 'subject' | 'exam';
 
 export interface Subject {
   id: Id;
@@ -8,6 +9,11 @@ export interface Subject {
   examCount: number;
   questionCount: number;
   createdAt: number;
+  isOwner?: boolean;
+  ownerUsername?: string;
+  sharedCount?: number;
+  sharedAll?: boolean;
+  allowAnswersAfterSubmit?: boolean;
 }
 
 export interface ExamSummary {
@@ -17,6 +23,42 @@ export interface ExamSummary {
   questionCount: number;
   createdAt: number;
   updatedAt: number;
+  isOwner?: boolean;
+  ownerUsername?: string;
+  canPractice?: boolean;
+  sharedCount?: number;
+  sharedAll?: boolean;
+  allowAnswersAfterSubmit?: boolean;
+}
+
+export interface ShareRecipient {
+  id: Id;
+  username: string;
+}
+
+export interface ShareConfig {
+  shareAll: boolean;
+  allowAnswers: boolean;
+  recipientIds: Id[];
+}
+
+export interface SharedSubject extends Subject {
+  isOwner: false;
+  ownerUsername: string;
+  allowAnswersAfterSubmit: boolean;
+}
+
+export interface SharedExam extends ExamSummary {
+  subjectName: string;
+  isOwner: false;
+  canPractice: boolean;
+  ownerUsername: string;
+  allowAnswersAfterSubmit: boolean;
+}
+
+export interface SharedLibrary {
+  subjects: SharedSubject[];
+  exams: SharedExam[];
 }
 
 export interface Option {
@@ -74,6 +116,7 @@ export interface AttemptDetail {
   submittedAt: number;
   questions: Question[];
   answers: Record<Id, AnswerRecord>;
+  answersHidden?: boolean;
 }
 
 export interface TimeCursor {
