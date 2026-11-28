@@ -7,4 +7,5 @@ export const examKeys = {
     [...examKeys.lists(), subjectId, query?.trim() ?? ''] as const,
   detail: (id: Id) => [...examKeys.all, 'detail', id] as const,
   questions: (id: Id) => [...examKeys.detail(id), 'questions'] as const,
+  review: (id: Id) => [...examKeys.detail(id), 'review'] as const,
 };

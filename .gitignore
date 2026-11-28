@@ -5,6 +5,10 @@ node_modules/
 # ---------- Build artifacts ----------
 dist/
 dist-ssr/
+dist-web/
+.wrangler/
+.dev.vars
+.dev.vars.*
 *.local
 *.log
 npm-debug.log*
@@ -35,3 +39,6 @@ Thumbs.db
 *.db
 *.db-wal
 *.db-shm
+
+# ---------- Temp drafts ----------
+docs/temp_new_require/

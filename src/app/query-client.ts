@@ -1,7 +1,9 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { AppError } from '@/shared/api/client';
 
 function toastError(error: Error) {
+  if (error instanceof AppError && error.code === '401') return;
   toast.error(error.message || 'Đã xảy ra lỗi.');
 }
 

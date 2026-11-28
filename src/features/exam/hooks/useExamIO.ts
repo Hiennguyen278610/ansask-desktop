@@ -115,6 +115,11 @@ export function useExamIO(subjectId: Id) {
   };
 
   const importExam = async () => {
+    if (import.meta.env.MODE === 'web') {
+      const files = await pickFilesFallback();
+      await importFiles(files.map(({ name, raw }) => ({ name, read: async () => raw })));
+      return;
+    }
     try {
       const selected = await open({
         multiple: true,
@@ -142,6 +147,22 @@ export function useExamIO(subjectId: Id) {
   };
 
   const exportExam = async (examId: Id, title: string, format: 'txt' | 'json' = 'txt') => {
+    if (import.meta.env.MODE === 'web') {
+      try {
+        const questions = await qc.query({ queryKey: examKeys.review(examId), queryFn: () => questionService.review(examId) });
+        const content = format === 'json' ? toJson(questions, title) : toText(questions, title);
+        const address = URL.createObjectURL(new Blob([content], { type: format === 'json' ? 'application/json' : 'text/plain;charset=utf-8' }));
+        const link = document.createElement('a');
+        link.href = address;
+        link.download = `${title.replace(/[<>:"/\\|?*]/g, '_') || examId}.${format}`;
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(address), 1000);
+        toast.success(`Đã xuất file ${format.toUpperCase()}`);
+      } catch (failure) {
+        toast.error(failure instanceof Error ? failure.message : 'Không thể xuất bộ đề.');
+      }
+      return;
+    }
     const questions = await qc.query({
       queryKey: examKeys.questions(examId),
       queryFn: () => questionService.listAll(examId),

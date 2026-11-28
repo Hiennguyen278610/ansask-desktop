@@ -1,8 +1,9 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Id, Subject, TimeCursor } from '@/domain/types';
 import { useCursorInfiniteQuery } from '@/shared/hooks/useCursorInfiniteQuery';
 import { attemptKeys } from '../attempt/keys';
 import { invalidate } from '../invalidate';
+import { sessionKeys } from '../session/keys';
 import { statsKeys } from '../stats/keys';
 import { trashKeys } from '../trash/keys';
 import { subjectKeys } from './keys';
@@ -16,11 +17,18 @@ export const useSubjectList = (query?: string) => {
   });
 };
 
+export const useSubject = (id: Id) =>
+  useQuery({
+    queryKey: subjectKeys.detail(id),
+    queryFn: () => subjectService.get(id),
+    enabled: import.meta.env.MODE === 'web' && Boolean(id),
+  });
+
 export function useCreateSubject() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: { name: string; icon: string }) => subjectService.create(input),
-    onSuccess: () => invalidate(qc, [subjectKeys.lists()]),
+    onSuccess: () => invalidate(qc, [subjectKeys.lists(), statsKeys.all]),
   });
 }
 
@@ -29,7 +37,7 @@ export function useRenameSubject() {
   return useMutation({
     mutationFn: (p: { id: Id; name: string; icon?: string }) =>
       subjectService.rename(p.id, p.name, p.icon),
-    onSuccess: () => invalidate(qc, [subjectKeys.lists(), attemptKeys.all, statsKeys.all]),
+    onSuccess: () => invalidate(qc, [subjectKeys.all, attemptKeys.all, statsKeys.all]),
   });
 }
 
@@ -37,6 +45,6 @@ export function useDeleteSubject() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: Id) => subjectService.softDelete(id),
-    onSuccess: () => invalidate(qc, [subjectKeys.lists(), trashKeys.all, statsKeys.all]),
+    onSuccess: () => invalidate(qc, [subjectKeys.all, sessionKeys.all, trashKeys.all, statsKeys.all]),
   });
 }

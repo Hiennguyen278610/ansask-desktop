@@ -7,6 +7,7 @@ import { getQuestionStatus, type ResultFilter } from '@/features/exam-result/uti
 import { ResultActions } from '@/features/exam-result/components/ResultActions';
 import { ScoreDonut } from '@/features/exam-result/components/ScoreDonut';
 import { ExamConfigDialog } from '@/features/exam-taking/components/ExamConfigDialog';
+import { enterWebFullscreen } from '@/features/exam-taking/hooks/useFullscreen';
 import { useSessionStore } from '@/features/exam-taking/store/session.store';
 import { useAttempt } from '@/services/attempt/queries';
 import { useExam } from '@/services/exam/queries';
@@ -91,10 +92,13 @@ export function ExamResultPage() {
   }
 
   const wrongCount = Math.max(0, attempt.total - attempt.correct);
+  const canPractice = import.meta.env.MODE !== 'web' || examQ.data?.canPractice === true;
 
   const handleRetryWrong = () => {
+    if (!canPractice) return;
     const retryQuestions = buildRetrySession(attempt);
     if (retryQuestions.length === 0) return;
+    enterWebFullscreen();
     startSession({
       examId,
       subjectId,
@@ -129,11 +133,17 @@ export function ExamResultPage() {
                 Flash card chỉ tính đúng khi chọn đúng ngay lần đầu.
               </p>
             )}
+            {attempt.answersHidden && (
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
+                Chủ bộ đề không bật xem đáp án gốc. Bạn vẫn xem được điểm và câu mình đã chọn đúng/sai.
+              </p>
+            )}
           </div>
         </div>
 
         <ResultActions
           wrongCount={wrongCount}
+          canPractice={canPractice}
           onBack={() =>
             navigate({ to: '/exams/$subjectId/$examId', params: { subjectId, examId } })
           }
@@ -173,6 +183,7 @@ export function ExamResultPage() {
             answers={attempt.answers}
             mode={attempt.mode}
             filter={filter}
+            answersHidden={attempt.answersHidden}
           />
         </div>
       )}

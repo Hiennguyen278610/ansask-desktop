@@ -6,6 +6,7 @@ import { invalidate } from '../invalidate';
 import { statsKeys } from '../stats/keys';
 import { subjectKeys } from '../subject/keys';
 import { trashKeys } from './keys';
+import { attemptKeys } from '../attempt/keys';
 import { trashService } from './service';
 
 export const useTrashList = (kind: 'subject' | 'exam') =>
@@ -19,7 +20,7 @@ export function useRestoreTrash() {
   return useMutation({
     mutationFn: (p: { kind: 'subject' | 'exam'; id: Id }) => trashService.restore(p.kind, p.id),
     onSuccess: () =>
-      invalidate(qc, [trashKeys.all, subjectKeys.list(), examKeys.lists(), statsKeys.all]),
+      invalidate(qc, [trashKeys.all, subjectKeys.lists(), examKeys.all, statsKeys.all]),
   });
 }
 
@@ -27,6 +28,6 @@ export function usePurgeTrash() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (p: { kind: 'subject' | 'exam'; id: Id }) => trashService.purge(p.kind, p.id),
-    onSuccess: () => invalidate(qc, [trashKeys.all, statsKeys.all]),
+    onSuccess: () => invalidate(qc, [trashKeys.all, subjectKeys.lists(), examKeys.all, attemptKeys.all, statsKeys.all]),
   });
 }

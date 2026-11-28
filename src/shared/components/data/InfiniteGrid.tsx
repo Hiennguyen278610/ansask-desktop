@@ -14,6 +14,7 @@ interface InfiniteGridProps<T> {
   isFetchingNextPage?: boolean;
   isError?: boolean;
   fetchNextPage: () => void;
+  retry?: () => void;
   isLoading?: boolean;
   empty?: ReactNode;
 }
@@ -29,6 +30,7 @@ export function InfiniteGrid<T>({
   isFetchingNextPage,
   isError,
   fetchNextPage,
+  retry,
   isLoading,
   empty,
 }: InfiniteGridProps<T>) {
@@ -54,6 +56,10 @@ export function InfiniteGrid<T>({
   }, [lastIndex, rowCount, hasNextPage, isFetchingNextPage, isError, fetchNextPage]);
 
   if (isLoading) return <GridSkeleton columns={columns} />;
+  if (!items.length && isError) return <div role="alert" className="rounded-lg border p-4 text-sm">
+    Không tải được danh sách.
+    {retry && <button type="button" className="ml-3 underline" onClick={retry}>Thử lại</button>}
+  </div>;
   if (!items.length) return <>{empty}</>;
 
   return (

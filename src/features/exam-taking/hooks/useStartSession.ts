@@ -6,6 +6,7 @@ import type { AttemptMode, Id } from '@/domain/types';
 import { examKeys } from '@/services/exam/keys';
 import { questionService } from '@/services/question/service';
 import { useSessionStore } from '../store/session.store';
+import { enterWebFullscreen, exitWebFullscreen } from './useFullscreen';
 
 export function useStartSession() {
   const qc = useQueryClient();
@@ -21,6 +22,8 @@ export function useStartSession() {
     count: number;
     shuffle: boolean;
   }) => {
+    // Request fullscreen synchronously within user gesture before awaiting network calls
+    enterWebFullscreen();
     setIsStarting(true);
     try {
       const allQuestions = await qc.query({
@@ -40,6 +43,9 @@ export function useStartSession() {
         startedAt: Date.now(),
       });
       await navigate({ to: '/take' });
+    } catch (error) {
+      exitWebFullscreen();
+      throw error;
     } finally {
       setIsStarting(false);
     }

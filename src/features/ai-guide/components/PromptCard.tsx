@@ -13,11 +13,19 @@ interface PromptCardProps {
 export function PromptCard({ icon, title, content }: PromptCardProps) {
   const handleCopy = async () => {
     try {
-      await writeText(content);
+      if (import.meta.env.MODE === 'web') {
+        await navigator.clipboard.writeText(content);
+      } else {
+        try {
+          await writeText(content);
+        } catch {
+          await navigator.clipboard.writeText(content);
+        }
+      }
+      toast.success(`Đã sao chép prompt ${title}`);
     } catch {
-      await navigator.clipboard.writeText(content);
+      toast.error('Không thể sao chép. Hãy chọn nội dung và copy thủ công.');
     }
-    toast.success(`Đã sao chép prompt ${title}`);
   };
 
   return (
@@ -32,7 +40,7 @@ export function PromptCard({ icon, title, content }: PromptCardProps) {
           variant="default"
           size="sm"
           className="bg-[var(--sidebar-active)] font-bold text-[var(--sidebar-active-foreground)] shadow-[var(--shadow-elevated)] hover:bg-[var(--primary-900)]"
-          onClick={handleCopy}
+          onClick={() => void handleCopy()}
         >
           <Copy className="h-3.5 w-3.5" />
           sao chép

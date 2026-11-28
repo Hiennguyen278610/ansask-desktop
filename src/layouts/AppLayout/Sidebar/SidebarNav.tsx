@@ -1,5 +1,7 @@
+import { useContext } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
-import { BookOpen, History, LayoutDashboard, Sparkles } from 'lucide-react';
+import { BookOpen, History, LayoutDashboard, Shield, Sparkles } from 'lucide-react';
+import { WebAccount } from '@/shared/api/web-account';
 import { cn } from '@/shared/lib/cn';
 
 const NAV_ITEMS = [
@@ -8,13 +10,16 @@ const NAV_ITEMS = [
   { to: '/history', label: 'Lịch sử', icon: History, matchPrefix: false },
   { to: '/guide', label: 'Hướng dẫn AI', icon: Sparkles, matchPrefix: false },
 ] as const;
+const ADMIN_ITEM = { to: '/admin', label: 'Quản trị', icon: Shield, matchPrefix: false } as const;
 
 export function SidebarNav({ collapsed }: { collapsed: boolean }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const account = useContext(WebAccount);
+  const items = account?.admin ? [...NAV_ITEMS, ADMIN_ITEM] : NAV_ITEMS;
 
   return (
     <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
-      {NAV_ITEMS.map((item) => {
+      {items.map((item) => {
         const Icon = item.icon;
         const active = item.matchPrefix ? pathname.startsWith(item.to) : pathname === item.to;
         return (

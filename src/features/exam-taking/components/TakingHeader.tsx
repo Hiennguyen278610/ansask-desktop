@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { List, Lock, Save } from 'lucide-react';
+import { List, Lock, Maximize2, Minimize2, Save } from 'lucide-react';
 import { IndexGridDialog } from '@/shared/components/data/IndexGridDialog';
 import { Button } from '@/shared/components/ui/button';
 import { Progress } from '@/shared/components/ui/progress';
@@ -12,6 +12,9 @@ interface TakingHeaderProps {
   isSubmitting?: boolean;
   isSavingDraft?: boolean;
   onJumpToQuestion?: (index: number) => void;
+  isFullscreen?: boolean;
+  canToggleFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
 }
 
 export function TakingHeader({
@@ -20,6 +23,9 @@ export function TakingHeader({
   isSubmitting,
   isSavingDraft,
   onJumpToQuestion,
+  isFullscreen = false,
+  canToggleFullscreen = false,
+  onToggleFullscreen,
 }: TakingHeaderProps) {
   const session = useSessionStore((s) => s.session);
   const answers = useSessionStore((s) => s.answers);
@@ -60,6 +66,18 @@ export function TakingHeader({
         </div>
 
         <div className="flex items-center gap-2.5">
+          {canToggleFullscreen && onToggleFullscreen && (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={onToggleFullscreen}
+              aria-label={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+              title={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+            >
+              {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            </Button>
+          )}
           {session.mode === 'quiz' && (
             <Button type="button" variant="outline" size="sm" onClick={() => setGridOpen(true)}>
               <List className="h-4 w-4" />
@@ -90,6 +108,18 @@ export function TakingHeader({
           </div>
 
           <div className="flex items-center gap-2">
+            {canToggleFullscreen && onToggleFullscreen && (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={onToggleFullscreen}
+                aria-label={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+                title={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+              >
+                {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+              </Button>
+            )}
             {session.mode === 'quiz' && (
               <Button type="button" variant="outline" size="sm" onClick={() => setGridOpen(true)}>
                 <List className="h-4 w-4" />

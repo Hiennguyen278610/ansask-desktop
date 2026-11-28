@@ -31,9 +31,11 @@ jobs:
 
       - name: Frontend checks
         run: |
+          pnpm typecheck
           pnpm lint
           pnpm test
           pnpm build
+          pnpm web:build
 
       - name: Rust checks
         run: |

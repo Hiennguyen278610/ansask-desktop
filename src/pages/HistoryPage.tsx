@@ -3,24 +3,52 @@ import { useNavigate } from '@tanstack/react-router';
 import { ChevronRight, History } from 'lucide-react';
 import { HeaderActions } from '@/layouts/AppLayout/MainContent/HeaderSlot';
 import { useAttemptList } from '@/services/attempt/queries';
+import { useSharedLibrary } from '@/services/share/queries';
 import { useSubjectList } from '@/services/subject/queries';
 import { InfiniteGrid } from '@/shared/components/data/InfiniteGrid';
 import { EmptyState } from '@/shared/components/feedback/EmptyState';
 import { Select } from '@/shared/components/ui/select';
 
 export function HistoryPage() {
+  const isWeb = import.meta.env.MODE === 'web';
   const navigate = useNavigate();
   const [subjectId, setSubjectId] = useState<string>('');
   const subjectsQ = useSubjectList();
+  const sharedQ = useSharedLibrary(isWeb);
   const q = useAttemptList({ subjectId: subjectId || undefined });
 
-  const subjectOptions = useMemo(
-    () => [
-      { value: '', label: 'Tất cả môn học' },
-      ...subjectsQ.items.map((s) => ({ value: s.id, label: s.name })),
-    ],
-    [subjectsQ.items],
-  );
+  const subjectOptions = useMemo(() => {
+    const options: { value: string; label: string }[] = [{ value: '', label: 'Tất cả môn học' }];
+    const seen = new Set<string>();
+
+    for (const s of subjectsQ.items) {
+      if (seen.has(s.id)) continue;
+      seen.add(s.id);
+      options.push({ value: s.id, label: s.name });
+    }
+
+    if (isWeb && sharedQ.data) {
+      for (const s of sharedQ.data.subjects) {
+        if (seen.has(s.id)) continue;
+        seen.add(s.id);
+        options.push({ value: s.id, label: `${s.name} (@${s.ownerUsername})` });
+      }
+      for (const e of sharedQ.data.exams) {
+        if (seen.has(e.subjectId)) continue;
+        seen.add(e.subjectId);
+        options.push({ value: e.subjectId, label: `${e.subjectName} (@${e.ownerUsername})` });
+      }
+    }
+
+    // Preserve any historical subject whose share was later revoked or soft-deleted
+    for (const item of q.items) {
+      if (seen.has(item.subjectId)) continue;
+      seen.add(item.subjectId);
+      options.push({ value: item.subjectId, label: item.subjectName });
+    }
+
+    return options;
+  }, [isWeb, subjectsQ.items, sharedQ.data, q.items]);
 
   return (
     <>
@@ -42,8 +70,9 @@ export function HistoryPage() {
         getKey={(item) => item.id}
         hasNextPage={q.hasNextPage}
         isFetchingNextPage={q.isFetchingNextPage}
-        isError={q.isFetchNextPageError}
+        isError={q.isError}
         fetchNextPage={q.fetchNextPage}
+        retry={() => void q.refetch()}
         isLoading={q.isLoading}
         empty={
           <EmptyState

@@ -1,15 +1,19 @@
 import { Settings } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
+import { WebAccountActions } from '../WebAccountActions';
 
 export function SidebarFooter({
   collapsed,
   onOpenSettings,
+  onOpenAccount,
 }: {
   collapsed: boolean;
   onOpenSettings: () => void;
+  onOpenAccount: () => void;
 }) {
   return (
     <div className="shrink-0 border-t p-2">
+      <WebAccountActions compact={collapsed} showAdmin={false} onOpenAccount={onOpenAccount} />
       <button
         type="button"
         onClick={onOpenSettings}
