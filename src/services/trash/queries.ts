@@ -12,7 +12,7 @@ import { trashService } from './service';
 export const useTrashList = (kind: 'subject' | 'exam') =>
   useCursorInfiniteQuery<TrashItem, TrashCursor>({
     queryKey: trashKeys.list(kind),
-    fetchPage: (p) => trashService.list({ kind, ...p }),
+    fetchPage: (p, signal) => trashService.list({ kind, ...p }, signal),
   });
 
 export function useRestoreTrash() {

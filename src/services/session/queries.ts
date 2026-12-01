@@ -7,7 +7,7 @@ import { sessionService, type SessionSaveInput } from './service';
 export const useSessionDraft = (examId: Id, enabled = true) =>
   useQuery({
     queryKey: sessionKeys.detail(examId),
-    queryFn: () => sessionService.get(examId),
+    queryFn: ({ signal }) => sessionService.get(examId, signal),
     enabled: Boolean(examId) && enabled,
   });
 
@@ -23,6 +23,8 @@ export function useDeleteSessionDraft() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (examId: Id) => sessionService.delete(examId),
-    onSuccess: (_res, examId) => invalidate(qc, [sessionKeys.detail(examId)]),
+    onSuccess: (_res, examId) => {
+      qc.setQueryData(sessionKeys.detail(examId), null);
+    },
   });
 }

@@ -87,3 +87,35 @@ Sau `pnpm web:migrate`, đăng nhập admin để tạo thêm tài khoản ngư�
    Lệnh `bootstrap-admin.mjs --remote` tạo tài khoản admin đầu tiên trực tiếp trên D1 remote, tự sinh mật khẩu ngẫu nhiên 1 lần và mặc định bật yêu cầu tự đổi mật khẩu ngay ở lần đăng nhập đầu. Sau khi deploy, chạy lại bảng kiểm thử mục 2 trên URL HTTPS thật và kiểm tra **Observability → Logs / Metrics** để đảm bảo không có lỗi `1102` khi login / đổi mật khẩu (nếu cần có thể đặt biến `PBKDF2_ITERATIONS=60000` ở Settings → Variables mà không ảnh hưởng các tài khoản đã tạo). [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/) · [Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)
 4. **Deploy production khi staging đạt.** Lặp lại `pnpm web:build`, `migrations list`, `migrations apply`, `node web-worker/bootstrap-admin.mjs admin --remote --env production` và `wrangler deploy --env production`. Luôn giữ tương thích ngược cho migration D1 vì rollback Worker không tự rollback schema D1.
 5. **Chốt Custom Domain.** Vào **Settings → Domains & Routes → Add → Custom Domain**, cập nhật `APP_ORIGIN` khớp domain, giữ `workers_dev: false` và `preview_urls: false`, sau đó xác minh HTTPS + auth + đổi mật khẩu trước khi cấp tài khoản cho người dùng. [Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
+
+## Bộ đề tối đa 500 câu và gửi tuần tự từng đợt
+
+Bản Web gửi câu hỏi qua `exam_upload_begin` → `exam_upload_chunk` → `exam_upload_commit`.
+Mỗi đợt tối đa 100 câu và 600.000 byte JSON UTF-8; trình duyệt chờ đợt trước lưu thành công mới gửi tiếp.
+Nội dung câu hỏi của cả đề tối đa 1.400.000 byte để dành dung lượng cho ID và kết quả làm bài trong giới hạn hàng D1.
+Các đợt được lưu tạm trong D1, không hiển thị trên thư viện trước khi hoàn tất. Commit chạy trong một giao dịch:
+đề cũ được giữ nguyên khi gửi thiếu, mất mạng hoặc có người sửa đề trong lúc gửi.
+API chấp nhận gửi lại cùng mã phiên/vị trí/nội dung và trả lại kết quả commit khi bị mất phản hồi.
+Dữ liệu tạm và biên nhận hết hạn sau 1 giờ, được cron dọn tự động. Trình duyệt phải còn mở để tiếp tục gửi;
+đây là hàng đợi tuần tự phía client, không sử dụng Cloudflare Queues hay secret mới.
+
+Câu hỏi được tải lần lượt theo trang tối đa 100 câu. Các trang mang cùng revision để tránh ghép hai phiên bản đề.
+Lưu nháp và nộp bài gửi ID thay vì lặp lại toàn bộ nội dung câu hỏi; server đối chiếu/chấm điểm từ dữ liệu D1.
+Bản desktop giữ nguyên giao thức Tauri.
+
+### Kết nối Worker hiện có với GitHub
+
+- Worker production là `ansask`; kiểm tra `env.production` trỏ đúng D1 và origin hiện có trước khi deploy.
+- Kiểm tra `env.production.d1_databases` khớp đúng `database_name` và `database_id` của binding `DB` đang dùng trên Cloudflare (không tạo database mới). Đây là thông tin định danh cấu hình, không phải secret.
+- Production branch: `main`; root directory: `/`.
+- Build command: `pnpm web:build`.
+- **Deploy command: `pnpm web:deploy:production`**. Lệnh này chạy migration D1 remote trước khi deploy Worker,
+  bao gồm migration `0010_exam_uploads.sql`. Không dùng riêng `wrangler deploy` cho lần nâng cấp cần bảng mới.
+- Script dừng trước khi gọi Cloudflare nếu origin/Database ID còn là giá trị mẫu. Có thể kiểm tra riêng bằng
+  `node web-worker/deploy-production.mjs --check` (không thay đổi dữ liệu hay deploy).
+- Token của Workers Builds cần quyền D1 Edit trên tài khoản chứa database để apply migration, ngoài các quyền deploy Worker.
+  Nếu token tự tạo chưa có quyền D1, chỉnh token trong Cloudflare, không đưa token vào mã nguồn.
+- Runtime secret hiện có được giữ trên đúng Worker; không cần chép secret vào build variables hay GitHub.
+- Giữ preview builds tắt nếu chưa cấu hình Worker/D1 staging riêng.
+
+Chỉ push nhánh tính năng chưa cập nhật production. Sau khi kiểm tra, merge vào `main` để kích hoạt build/deploy.

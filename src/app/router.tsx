@@ -22,9 +22,9 @@ import { SettingsPage } from '@/pages/SettingsPage';
 import { SubjectListPage } from '@/pages/SubjectListPage';
 import { TrashPage } from '@/pages/TrashPage';
 import { AdminWorkspace } from '@/features/web-auth/AdminWorkspace';
-import { examKeys } from '@/services/exam/keys';
-import { examService } from '@/services/exam/service';
+import { examDetailOptions } from '@/services/exam/queries';
 import { subjectKeys } from '@/services/subject/keys';
+import { subjectDetailOptions } from '@/services/subject/queries';
 import { subjectService } from '@/services/subject/service';
 import type { Page } from '@/shared/api/types';
 import { queryClient } from './query-client';
@@ -76,10 +76,7 @@ const subjectRoute = createRoute({
   loader: async ({ params }) => {
     if (import.meta.env.MODE === 'web') {
       try {
-        const subject = await queryClient.query({
-          queryKey: subjectKeys.detail(params.subjectId),
-          queryFn: () => subjectService.get(params.subjectId),
-        });
+        const subject = await queryClient.query(subjectDetailOptions(params.subjectId));
         return { subjectName: subject.name };
       } catch {
         return { subjectName: 'Môn học' };
@@ -122,10 +119,7 @@ const examDetailRoute = createRoute({
   path: '$examId',
   loader: async ({ params }) => {
     try {
-      return await queryClient.query({
-        queryKey: examKeys.detail(params.examId),
-        queryFn: () => examService.get(params.examId),
-      });
+      return await queryClient.query(examDetailOptions(params.examId));
     } catch {
       return undefined;
     }

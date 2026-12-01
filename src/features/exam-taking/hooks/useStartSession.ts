@@ -3,8 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { buildSession } from '@/domain/session/build-session';
 import type { AttemptMode, Id } from '@/domain/types';
-import { examKeys } from '@/services/exam/keys';
-import { questionService } from '@/services/question/service';
+import { examQuestionsOptions } from '@/services/exam/queries';
 import { useSessionStore } from '../store/session.store';
 import { enterWebFullscreen, exitWebFullscreen } from './useFullscreen';
 
@@ -26,10 +25,7 @@ export function useStartSession() {
     enterWebFullscreen();
     setIsStarting(true);
     try {
-      const allQuestions = await qc.query({
-        queryKey: examKeys.questions(cfg.examId),
-        queryFn: () => questionService.listAll(cfg.examId),
-      });
+      const allQuestions = await qc.query(examQuestionsOptions(cfg.examId));
       const questions = buildSession(allQuestions, {
         count: cfg.count,
         shuffle: cfg.shuffle,

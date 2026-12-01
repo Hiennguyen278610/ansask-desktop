@@ -38,14 +38,14 @@
   "env": {
     "production": {
       // Đổi tên Worker nếu muốn; bật workers_dev: true nếu chạy trên *.workers.dev thay vì Custom Domain
-      "name": "ansask-web",
-      "workers_dev": false,
+      "name": "ansask",
+      "workers_dev": true,
       "preview_urls": false,
       "observability": { "enabled": true },
       "placement": { "mode": "smart" },
       "vars": {
         // Thay bằng đúng origin HTTPS thật (vd: https://ansask.tenmien.com hoặc https://ansask-web.<subdomain>.workers.dev)
-        "APP_ORIGIN": "https://ansask.example.com",
+        "APP_ORIGIN": "https://ansask.hyan05.workers.dev",
         "EMAIL_DELIVERY": "email",
         // Có thể hạ xuống "60000" hoặc "50000" nếu Workers Free báo Error 1102 khi đổi mật khẩu
         "PBKDF2_ITERATIONS": "100000"
@@ -55,8 +55,7 @@
       "d1_databases": [{
         "binding": "DB",
         "database_name": "ansask-prod",
-        // Tạo D1 tại khu vực Châu Á bằng: npx wrangler d1 create ansask-prod --location apac -> dán database_id thật vào đây
-        "database_id": "00000000-0000-4000-8000-000000000002",
+        "database_id": "867ec83d-792a-4aed-ab1e-c6711f6688b1",
         "migrations_dir": "web-worker/migrations"
       }],
       "triggers": { "crons": ["0 * * * *"] }

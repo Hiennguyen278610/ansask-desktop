@@ -238,12 +238,13 @@ function ExamEditor({ mode }: { mode: 'create' | 'edit' }) {
         onBack={handleBack}
         onSave={() => { void handleSave().catch(() => undefined); }}
         saving={createExam.isPending || updateExam.isPending}
+        progress={createExam.progress ?? updateExam.progress}
       />
-      {mobileWeb && <div role="group" aria-label="Chế độ soạn đề" className="flex shrink-0 gap-2 border-b px-3 py-2">
+      {mobileWeb && <div inert={createExam.isPending || updateExam.isPending} role="group" aria-label="Chế độ soạn đề" className="flex shrink-0 gap-2 border-b px-3 py-2">
         <Button size="sm" variant={pane === 'questions' ? 'secondary' : 'ghost'} aria-pressed={pane === 'questions'} onClick={() => handlePaneChange('questions')}>Câu hỏi</Button>
         <Button size="sm" variant={pane === 'source' ? 'secondary' : 'ghost'} aria-pressed={pane === 'source'} onClick={() => handlePaneChange('source')}>TXT / JSON</Button>
       </div>}
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div inert={createExam.isPending || updateExam.isPending} className="flex min-h-0 flex-1 overflow-hidden">
         {(!mobileWeb || pane === 'questions') && <QuestionList ref={questionListRef} />}
         {(!mobileWeb || pane === 'source') && <EditorPane />}
       </div>

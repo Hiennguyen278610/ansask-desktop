@@ -2,8 +2,9 @@ import type { AvgBySubjectItem, RecentAttemptItem, StatsTotals } from '@/domain/
 import { call } from '@/shared/api/client';
 
 export const statsService = {
-  totals: () => call<StatsTotals>('stats_totals'),
-  recentAttempts: (limit: number) =>
-    call<RecentAttemptItem[]>('stats_recent_attempts', { req: { limit } }),
-  avgBySubject: () => call<AvgBySubjectItem[]>('stats_avg_by_subject'),
+  totals: (signal?: AbortSignal) => call<StatsTotals>('stats_totals', undefined, { signal }),
+  recentAttempts: (limit: number, signal?: AbortSignal) =>
+    call<RecentAttemptItem[]>('stats_recent_attempts', { req: { limit } }, { signal }),
+  avgBySubject: (signal?: AbortSignal) =>
+    call<AvgBySubjectItem[]>('stats_avg_by_subject', undefined, { signal }),
 };
