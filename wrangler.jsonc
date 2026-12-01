@@ -38,14 +38,14 @@
   "env": {
     "production": {
       // Đổi tên Worker nếu muốn; bật workers_dev: true nếu chạy trên *.workers.dev thay vì Custom Domain
-      "name": "ansask-web",
-      "workers_dev": false,
+      "name": "ansask",
+      "workers_dev": true,
       "preview_urls": false,
       "observability": { "enabled": true },
       "placement": { "mode": "smart" },
       "vars": {
         // Thay bằng đúng origin HTTPS thật (vd: https://ansask.tenmien.com hoặc https://ansask-web.<subdomain>.workers.dev)
-        "APP_ORIGIN": "https://ansask.example.com",
+        "APP_ORIGIN": "https://ansask.hyan05.workers.dev",
         "EMAIL_DELIVERY": "email",
         // Có thể hạ xuống "60000" hoặc "50000" nếu Workers Free báo Error 1102 khi đổi mật khẩu
         "PBKDF2_ITERATIONS": "100000"

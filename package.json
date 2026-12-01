@@ -9,6 +9,7 @@
     "web:build": "tsc -b && tsc -p tsconfig.worker.json && vite build --mode web --outDir dist-web",
     "web:dev": "pnpm web:build && wrangler dev",
     "web:migrate": "wrangler d1 migrations apply DB --local",
+    "web:deploy:production": "node web-worker/deploy-production.mjs",
     "web:admin": "node web-worker/bootstrap-admin.mjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview",

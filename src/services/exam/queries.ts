@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import type { ExamInput, ExamSummary, Id, TimeCursor } from '@/domain/types';
 import { useCursorInfiniteQuery } from '@/shared/hooks/useCursorInfiniteQuery';
 import { invalidate } from '../invalidate';
@@ -10,6 +11,7 @@ import { subjectKeys } from '../subject/keys';
 import { trashKeys } from '../trash/keys';
 import { examKeys } from './keys';
 import { examService } from './service';
+import type { UploadProgress } from './upload';
 
 export const useExamList = (subjectId: Id, query?: string) => {
   const trimmed = query?.trim() || undefined;
@@ -39,28 +41,41 @@ export const useExamReview = (examId: Id, enabled: boolean) => useQuery({
 
 export function useCreateExam(subjectId: Id) {
   const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (input: ExamInput) => examService.create(subjectId, input),
+  const [progress, setProgress] = useState<UploadProgress | null>(null);
+  const mutation = useMutation({
+    mutationFn: async (input: ExamInput) => {
+      setProgress(null);
+      try { return await examService.create(subjectId, input, setProgress); }
+      finally { setProgress(null); }
+    },
     onSuccess: () =>
       invalidate(qc, [examKeys.lists(), subjectKeys.lists(), statsKeys.all]),
   });
+  return { ...mutation, progress };
 }
 
 export function useUpdateExam(subjectId: Id, examId: Id) {
   const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (input: ExamInput) => examService.update(examId, input),
+  const [progress, setProgress] = useState<UploadProgress | null>(null);
+  const mutation = useMutation({
+    mutationFn: async (input: ExamInput) => {
+      setProgress(null);
+      try { return await examService.update(examId, input, setProgress); }
+      finally { setProgress(null); }
+    },
     onSuccess: () =>
       invalidate(qc, [
         examKeys.list(subjectId),
         examKeys.lists(),
         examKeys.detail(examId),
         examKeys.questions(examId),
+        examKeys.review(examId),
         sessionKeys.detail(examId),
         subjectKeys.lists(),
         statsKeys.all,
       ]),
   });
+  return { ...mutation, progress };
 }
 
 export function useRenameExam() {

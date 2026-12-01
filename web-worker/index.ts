@@ -462,6 +462,7 @@ export default {
       DB.prepare('DELETE FROM auth_sessions WHERE expires_at <= ?').bind(timestamp),
       DB.prepare('DELETE FROM password_resets WHERE expires_at <= ?').bind(timestamp),
       DB.prepare('DELETE FROM auth_attempts WHERE attempted_at <= ?').bind(timestamp - 86400),
+      DB.prepare('DELETE FROM web_exam_uploads WHERE expires_at <= ?').bind(Date.now()),
       DB.prepare(`DELETE FROM web_flashcard_checks WHERE checked_at <= ? AND NOT EXISTS (
         SELECT 1 FROM web_quiz_drafts d WHERE d.user_id = web_flashcard_checks.user_id AND d.quiz_id = web_flashcard_checks.quiz_id
         AND d.started_at = web_flashcard_checks.started_at)`).bind(timestamp - 7 * 86400),

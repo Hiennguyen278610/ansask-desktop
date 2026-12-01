@@ -1,5 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { MAX_EXAM_QUESTIONS, QUESTION_BATCH_SIZE } from '../src/domain/exam-limits';
+import { examUploadCommand } from './exam-uploads';
 import { toScore10 } from '../src/domain/scoring';
 import type { QuizQuestion } from './quizzes';
 import {
@@ -37,7 +39,7 @@ const session = z.object({
   mode: z.enum(['quiz', 'flashcard']),
   startedAt: ms,
   elapsedSec: ms,
-  questions: z.array(z.object({ id, options: z.array(z.object({ id })).max(8) })).min(1).max(100),
+  questions: z.array(z.object({ id, options: z.array(z.object({ id })).max(8) })).min(1).max(MAX_EXAM_QUESTIONS),
   answers: z.record(z.unknown()),
 });
 const attemptColumns = `a.id, a.quiz_id AS examId, q.subject_id AS subjectId, q.title AS examTitle, s.name AS subjectName,
@@ -323,19 +325,31 @@ app.post('/desktop/:command', async (c) => {
       });
     }
 
+    case 'question_list_page':
     case 'question_list_all':
     case 'question_list_review': {
       if (!byExam.success) return bad();
-      const loaded = await loadAuthorizedQuestions(db, byExam.data.examId, user);
+      const paging = z.object({
+        offset: z.number().int().min(0).max(MAX_EXAM_QUESTIONS).default(0),
+        limit: z.number().int().min(1).max(QUESTION_BATCH_SIZE).default(QUESTION_BATCH_SIZE),
+        review: z.boolean().default(false),
+        revision: ms.optional(),
+      }).safeParse(body);
+      if (command === 'question_list_page' && !paging.success) return bad();
+      const page = command === 'question_list_page' && paging.success ? paging.data : undefined;
+      const loaded = await loadAuthorizedQuestions(db, byExam.data.examId, user, page);
       if (loaded.status === 404) return missing();
-      if (command === 'question_list_review') {
+      if (command === 'question_list_review' || page?.review) {
         if (!loaded.isOwner) {
           return forbidden('Chỉ chủ sở hữu mới có thể xem đáp án hoặc sửa bộ đề này.');
         }
-        return c.json(loaded.items);
+      } else if (!loaded.canTake) return forbidden('Bạn không có quyền làm bộ đề này.');
+      if (page?.revision !== undefined && page.revision !== loaded.revision) {
+        return c.json({ message: 'Bộ đề đã được cập nhật. Hãy tải lại câu hỏi.' }, 409);
       }
-      if (!loaded.canTake) return forbidden('Bạn không có quyền làm bộ đề này.');
-      return c.json(withoutAnswers(loaded.items));
+      const items = command === 'question_list_review' || page?.review ? loaded.items : withoutAnswers(loaded.items);
+      return page ? c.json({ items, revision: loaded.revision,
+        nextOffset: page.offset + items.length < loaded.total ? page.offset + items.length : null }) : c.json(items);
     }
 
     case 'stats_totals':
@@ -379,7 +393,9 @@ app.post('/desktop/:command', async (c) => {
       const input = z.object({ examId: id, startedAt: ms, questionId: id, optionId: id }).safeParse(body);
       if (!input.success) return bad();
       const { examId, startedAt, questionId, optionId } = input.data;
-      const loaded = await loadAuthorizedQuestions(db, examId, user);
+      const questionIndex = /^(?:\d+:)?(\d+)$/.exec(questionId);
+      if (!questionIndex || Number(questionIndex[1]) >= MAX_EXAM_QUESTIONS) return missing();
+      const loaded = await loadAuthorizedQuestions(db, examId, user, { offset: Number(questionIndex[1]), limit: 1 });
       if (loaded.status === 404) return missing();
       if (!loaded.canTake) return forbidden('Bạn không còn quyền làm bộ đề này.');
       const option = loaded.items.find((q) => q.id === questionId)?.options.find((choice) => choice.id === optionId);
@@ -428,8 +444,9 @@ app.post('/desktop/:command', async (c) => {
       const known = await loadAuthorizedQuestions(db, examId, user);
       if (known.status === 404) return missing();
       if (!known.canTake) return forbidden('Bạn không còn quyền làm bộ đề này.');
+      const knownById = new Map(known.items.map((q) => [q.id, q]));
       const ordered = questions.flatMap(({ id, options }) => {
-        const question = known.items.find((q) => q.id === id);
+        const question = knownById.get(id);
         if (!question || options.length !== question.options.length || new Set(options.map((o) => o.id)).size !== options.length) return [];
         const choices = options.flatMap(({ id }) => question.options.filter((o) => o.id === id));
         return choices.length === options.length ? [{ ...question, options: choices }] : [];
@@ -532,6 +549,8 @@ app.post('/desktop/:command', async (c) => {
     }
 
     default: {
+      const uploadResult = await examUploadCommand(db, user, command, body);
+      if (uploadResult) return uploadResult;
       const shareResult = await shareCommand(db, user, command, body);
       if (shareResult) return shareResult;
       return libraryCommand(db, user, command, body);
@@ -545,13 +564,18 @@ type StoredQuestion = {
   options: { id: string; content: string; isCorrect: boolean }[];
 };
 
-async function loadAuthorizedQuestions(db: D1Database, examId: string, user: string) {
+async function loadAuthorizedQuestions(db: D1Database, examId: string, user: string, page?: { offset: number; limit: number }) {
+  const questionsSql = page
+    ? `(SELECT json_group_array(json(value)) FROM (SELECT value FROM json_each(q.questions)
+        WHERE CAST(key AS INTEGER) >= ? ORDER BY CAST(key AS INTEGER) LIMIT ?))`
+    : 'q.questions';
   const row = await db
-    .prepare(`SELECT q.questions, q.revision, q.owner_id AS ownerId, ${examSharedSql} AS isShared
+    .prepare(`SELECT ${questionsSql} AS questions, json_array_length(q.questions) AS total,
+      q.revision, q.owner_id AS ownerId, ${examSharedSql} AS isShared
       ${examsFrom}
       WHERE q.id = ? AND ${activeExam}`)
-    .bind(user, examId)
-    .first<{ questions: string; revision: number; ownerId: string | null; isShared: number }>();
+    .bind(...(page ? [page.offset, page.limit, user, examId] : [user, examId]))
+    .first<{ questions: string; total: number; revision: number; ownerId: string | null; isShared: number }>();
   if (!row) return { status: 404 as const };
   const isOwner = row.ownerId === user;
   const canTake = isOwner || Boolean(row.isShared);
@@ -561,10 +585,11 @@ async function loadAuthorizedQuestions(db: D1Database, examId: string, user: str
     isOwner,
     canTake,
     revision: row.revision,
+    total: row.total,
     items: (JSON.parse(row.questions) as QuizQuestion[]).map((q, i) => ({
-      id: `${prefix}${i}`,
+      id: `${prefix}${i + (page?.offset ?? 0)}`,
       content: q.content,
-      options: q.options.map((option, j) => ({ id: `${prefix}${i}-${j}`, ...option })),
+      options: q.options.map((option, j) => ({ id: `${prefix}${i + (page?.offset ?? 0)}-${j}`, ...option })),
     })),
   };
 }

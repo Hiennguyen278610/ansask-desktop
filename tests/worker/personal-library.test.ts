@@ -501,3 +501,162 @@ describe('Personal library ownership & take-only sharing', () => {
     expect(quiz.ownerId).toBe('admin-1');
   });
 });
+
+describe('600-question uploads and paged reads', () => {
+  const alice: TestUser = { id: 'alice', role: 'user', permissions: 0 };
+  const bob: TestUser = { id: 'bob', role: 'user', permissions: 0 };
+  let h: ReturnType<typeof createHarness>;
+  let subjectId: string;
+  const questions = (count: number) => Array.from({ length: count }, (_, i) => ({
+    content: `Câu ${i + 1}: Tiếng Việt`,
+    options: [{ content: 'Đúng', isCorrect: true }, { content: 'Sai', isCorrect: false }],
+  }));
+  const begin = async (total: number, id?: string) => {
+    const uploadId = crypto.randomUUID();
+    const result = await h.call(alice, 'exam_upload_begin', { uploadId, title: 'Đề 600 câu', total,
+      ...(id ? { id } : { subjectId }) });
+    return { uploadId, ...result };
+  };
+  beforeEach(async () => {
+    h = createHarness();
+    h.seedUser(alice.id, 'alice');
+    h.seedUser(bob.id, 'bob');
+    subjectId = (await h.call(alice, 'subject_create', { name: 'Toán' })).data.id;
+  });
+
+  it('stages six sequential batches, commits atomically and returns the same receipt on retry', async () => {
+    const upload = await begin(600);
+    expect(upload.status).toBe(200);
+    const qs = questions(600);
+    for (let offset = 0; offset < 600; offset += 100) {
+      const chunk = { uploadId: upload.uploadId, offset, questions: qs.slice(offset, offset + 100) };
+      expect((await h.call(alice, 'exam_upload_chunk', chunk)).data.received).toBe(offset + 100);
+      // Lost-response retries never append duplicate questions.
+      expect((await h.call(alice, 'exam_upload_chunk', chunk)).data.received).toBe(offset + 100);
+      expect(h.sqlite.prepare('SELECT count(*) AS n FROM web_quizzes').get()).toMatchObject({ n: 0 });
+    }
+    const commit = await h.call(alice, 'exam_upload_commit', { uploadId: upload.uploadId });
+    expect(commit.status).toBe(200);
+    expect(commit.data).toMatchObject({ title: 'Đề 600 câu', questionCount: 600, isOwner: true, sharedAll: false });
+    expect((await h.call(alice, 'exam_upload_commit', { uploadId: upload.uploadId })).data).toEqual(commit.data);
+    expect(h.sqlite.prepare('SELECT count(*) AS n FROM web_exam_upload_chunks').get()).toMatchObject({ n: 0 });
+    const stored = h.sqlite.prepare('SELECT questions FROM web_quizzes WHERE id = ?').get(commit.data.id) as { questions: string };
+    expect(JSON.parse(stored.questions)).toEqual(qs);
+
+    let revision: number | undefined;
+    const all: { id: string; options: { id: string; isCorrect: boolean }[] }[] = [];
+    for (let offset = 0; offset < 600; offset += 100) {
+      const page = await h.call(alice, 'question_list_page', { examId: commit.data.id, offset, revision });
+      expect(page.status).toBe(200);
+      expect(page.data.items).toHaveLength(100);
+      expect(page.data.nextOffset).toBe(offset === 500 ? null : offset + 100);
+      expect(page.data.items[0].id).toBe(String(offset));
+      expect(page.data.items[0].options[0].isCorrect).toBe(false);
+      revision = page.data.revision;
+      all.push(...page.data.items);
+    }
+    const review = await h.call(alice, 'question_list_page', { examId: commit.data.id, offset: 500, review: true });
+    expect(review.data.items[0].options[0].isCorrect).toBe(true);
+    expect((await h.call(alice, 'flashcard_check', { examId: commit.data.id, startedAt: 222,
+      questionId: '599', optionId: '599-0' })).data).toEqual({ correct: true });
+    const answers = Object.fromEntries(all.map((q) => [q.id, q.options[0].id]));
+    const session = { examId: commit.data.id, questions: all, mode: 'quiz', startedAt: 12345,
+      elapsedSec: 60, currentIndex: 599, answers };
+    expect((await h.call(alice, 'session_save', session)).status).toBe(200);
+    expect((await h.call(alice, 'session_get', { examId: commit.data.id })).data.questions).toHaveLength(600);
+    const attempt = await h.call(alice, 'attempt_save', { ...session,
+      answers: Object.fromEntries(all.map((q) => [q.id, { selectedOptionId: q.options[0].id }])) });
+    expect(attempt.status).toBe(200);
+    expect((await h.call(alice, 'attempt_get', { id: attempt.data.id })).data).toMatchObject({ correct: 600, total: 600, score: 10 });
+  });
+
+  it('preserves an existing exam until a complete update, increments revision and clears stale drafts', async () => {
+    const exam = await h.call(alice, 'exam_create', { subjectId, input: sampleExamInput });
+    const id = exam.data.id;
+    const initial = await h.call(alice, 'question_list_page', { examId: id });
+    const upload = await begin(152, id);
+    const qs = questions(152);
+    expect((await h.call(alice, 'exam_upload_chunk', { uploadId: upload.uploadId, offset: 0, questions: qs.slice(0, 100) })).status).toBe(200);
+    expect((await h.call(alice, 'exam_upload_commit', { uploadId: upload.uploadId })).status).toBe(409);
+    expect((await h.call(alice, 'exam_get', { id })).data.questionCount).toBe(2);
+    h.sqlite.prepare('INSERT INTO web_quiz_drafts (user_id, quiz_id, started_at, payload) VALUES (?, ?, 1, ?)').run(alice.id, id, '{}');
+    await h.call(alice, 'exam_upload_chunk', { uploadId: upload.uploadId, offset: 100, questions: qs.slice(100) });
+    const commit = await h.call(alice, 'exam_upload_commit', { uploadId: upload.uploadId });
+    expect(commit.status).toBe(200);
+    expect(commit.data.questionCount).toBe(152);
+    expect((await h.call(alice, 'session_get', { examId: id })).data).toBeNull();
+    expect((await h.call(alice, 'question_list_page', { examId: id, offset: 100, revision: initial.data.revision })).status).toBe(409);
+    expect((await h.call(alice, 'question_list_page', { examId: id, offset: 100 })).data.items[0].id).toBe('1:100');
+  });
+
+  it('rejects over-limit, out-of-order, invalid and mismatched retry batches without changing progress', async () => {
+    expect((await begin(601)).status).toBe(400);
+    const upload = await begin(152);
+    const key = { uploadId: upload.uploadId };
+    expect((await h.call(alice, 'exam_upload_chunk', { ...key, offset: 0, questions: questions(101) })).status).toBe(400);
+    expect((await h.call(alice, 'exam_upload_chunk', { ...key, offset: 100, questions: questions(52) })).status).toBe(409);
+    const invalid = questions(1);
+    invalid[0].options[0].isCorrect = false;
+    expect((await h.call(alice, 'exam_upload_chunk', { ...key, offset: 0, questions: invalid })).status).toBe(400);
+    expect((await h.call(alice, 'exam_upload_chunk', { ...key, offset: 0, questions: questions(100) })).status).toBe(200);
+    const changed = questions(100);
+    changed[0].content = 'Thay đổi';
+    expect((await h.call(alice, 'exam_upload_chunk', { ...key, offset: 0, questions: changed })).status).toBe(409);
+    expect(h.sqlite.prepare('SELECT received FROM web_exam_uploads WHERE id = ?').get(upload.uploadId)).toMatchObject({ received: 100 });
+    // Beginning the same operation again returns the durable progress.
+    expect((await h.call(alice, 'exam_upload_begin', { ...key, subjectId, title: 'Đề 600 câu', total: 152 })).data.received).toBe(100);
+  });
+
+  it('enforces ownership, expiry, cancellation and concurrent edit protection', async () => {
+    const exam = await h.call(alice, 'exam_create', { subjectId, input: sampleExamInput });
+    const upload = await begin(1, exam.data.id);
+    const key = { uploadId: upload.uploadId };
+    expect((await h.call(bob, 'exam_upload_begin', { uploadId: crypto.randomUUID(), subjectId, title: 'hack', total: 1 })).status).toBe(403);
+    expect((await h.call(bob, 'exam_upload_chunk', { ...key, offset: 0, questions: questions(1) })).status).toBe(404);
+    expect((await h.call(bob, 'exam_upload_commit', key)).status).toBe(404);
+    expect((await h.call(bob, 'exam_upload_cancel', key)).status).toBe(404);
+    expect((await h.call(bob, 'question_list_page', { examId: exam.data.id })).status).toBe(403);
+    await h.call(alice, 'exam_upload_chunk', { ...key, offset: 0, questions: questions(1) });
+    await h.call(alice, 'exam_update', { id: exam.data.id, input: { ...sampleExamInput, title: 'Đã sửa ở cửa sổ khác' } });
+    expect((await h.call(alice, 'exam_upload_commit', key)).status).toBe(409);
+    expect((await h.call(alice, 'exam_get', { id: exam.data.id })).data.title).toBe('Đã sửa ở cửa sổ khác');
+    await h.call(alice, 'exam_upload_cancel', key);
+    expect(h.sqlite.prepare('SELECT count(*) AS n FROM web_exam_upload_chunks WHERE upload_id = ?').get(upload.uploadId)).toMatchObject({ n: 0 });
+    const renameRace = await begin(1, exam.data.id);
+    await h.call(alice, 'exam_upload_chunk', { uploadId: renameRace.uploadId, offset: 0, questions: questions(1) });
+    // Rename can keep the same millisecond timestamp and question revision.
+    h.sqlite.prepare('UPDATE web_quizzes SET title = ? WHERE id = ?').run('Đổi tên cùng thời điểm', exam.data.id);
+    expect((await h.call(alice, 'exam_upload_commit', { uploadId: renameRace.uploadId })).status).toBe(409);
+    const expired = await begin(1);
+    h.sqlite.prepare('UPDATE web_exam_uploads SET expires_at = 0 WHERE id = ?').run(expired.uploadId);
+    expect((await h.call(alice, 'exam_upload_commit', { uploadId: expired.uploadId })).status).toBe(404);
+  });
+
+  it('retains sharing rules for pages and refuses commit after a subject is deleted', async () => {
+    const exam = await h.call(alice, 'exam_create', { subjectId, input: sampleExamInput });
+    h.sqlite.prepare(`INSERT OR IGNORE INTO web_shares (target_kind, target_id, owner_id, recipient_id, recipient_key, allow_answers, created_at)
+      VALUES ('exam', ?, ?, ?, ?, 0, 0)`).run(exam.data.id, alice.id, bob.id, bob.id);
+    expect((await h.call(bob, 'question_list_page', { examId: exam.data.id })).status).toBe(200);
+    expect((await h.call(bob, 'question_list_page', { examId: exam.data.id, review: true })).status).toBe(403);
+    const upload = await begin(1);
+    await h.call(alice, 'exam_upload_chunk', { uploadId: upload.uploadId, offset: 0, questions: questions(1) });
+    await h.call(alice, 'subject_soft_delete', { id: subjectId });
+    expect((await h.call(alice, 'exam_upload_commit', { uploadId: upload.uploadId })).status).toBe(409);
+  });
+
+  it('enforces byte limits across UTF-8 batches and reports direct-save validation errors', async () => {
+    expect((await h.call(alice, 'exam_create', { subjectId, input: { title: 'Too many', questions: questions(601) } })).status).toBe(400);
+    const invalid = await h.call(alice, 'exam_create', { subjectId, input: { title: 'No questions', questions: [] } });
+    expect(invalid.data.message).toContain('input.questions');
+    const upload = await begin(600);
+    const large = questions(100).map((q) => ({ ...q, content: 'ấ'.repeat(1000) }));
+    const huge = questions(100).map((q) => ({ ...q, content: 'ấ'.repeat(3000) }));
+    expect((await h.call(alice, 'exam_upload_chunk', { uploadId: upload.uploadId, offset: 0, questions: huge })).status).toBe(413);
+    for (let offset = 0; offset < 400; offset += 100) {
+      expect((await h.call(alice, 'exam_upload_chunk', { uploadId: upload.uploadId, offset, questions: large })).status).toBe(200);
+    }
+    expect((await h.call(alice, 'exam_upload_chunk', { uploadId: upload.uploadId, offset: 400, questions: large })).status).toBe(413);
+    expect(h.sqlite.prepare('SELECT received FROM web_exam_uploads WHERE id = ?').get(upload.uploadId)).toMatchObject({ received: 400 });
+    expect((await h.call(alice, 'exam_upload_commit', { uploadId: upload.uploadId })).status).toBe(409);
+  });
+});

@@ -168,7 +168,8 @@ export async function libraryCommand(db: D1Database, user: string, command: stri
         input: examInput.optional(),
         title: z.string().trim().min(1).max(180).optional(),
       }).safeParse(body);
-      if (!input.success) return bad();
+      if (!input.success) return Response.json({ message: input.error.issues.map((issue) =>
+        `${issue.path.join('.')}: ${issue.message}`).join('; ') }, { status: 400 });
       const item = input.data;
       const now = Date.now();
       const key = command === 'exam_create' ? crypto.randomUUID() : item.id;

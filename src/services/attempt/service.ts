@@ -25,6 +25,8 @@ export interface AttemptSaveInput {
 export const attemptService = {
   list: (p: { subjectId?: Id; examId?: Id } & PageParams<AttemptCursor>) =>
     call<Page<AttemptListItem, AttemptCursor>>('attempt_list', { req: p }),
-  save: (input: AttemptSaveInput) => call<{ id: Id }>('attempt_save', { req: input }),
+  save: (input: AttemptSaveInput) => call<{ id: Id }>('attempt_save', { req: import.meta.env.MODE === 'web'
+    ? { ...input, questions: input.questions.map((q) => ({ id: q.id, options: q.options.map((o) => ({ id: o.id })) })) }
+    : input }),
   get: (id: Id) => call<AttemptDetail>('attempt_get', { req: { id } }),
 };
