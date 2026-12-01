@@ -55,8 +55,7 @@
       "d1_databases": [{
         "binding": "DB",
         "database_name": "ansask-prod",
-        // Tạo D1 tại khu vực Châu Á bằng: npx wrangler d1 create ansask-prod --location apac -> dán database_id thật vào đây
-        "database_id": "00000000-0000-4000-8000-000000000002",
+        "database_id": "867ec83d-792a-4aed-ab1e-c6711f6688b1",
         "migrations_dir": "web-worker/migrations"
       }],
       "triggers": { "crons": ["0 * * * *"] }

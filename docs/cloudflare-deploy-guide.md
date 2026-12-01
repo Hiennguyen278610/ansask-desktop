@@ -106,8 +106,7 @@ Bản desktop giữ nguyên giao thức Tauri.
 ### Kết nối Worker hiện có với GitHub
 
 - Worker production là `ansask`; kiểm tra `env.production` trỏ đúng D1 và origin hiện có trước khi deploy.
-- Repo vẫn chứa Database ID mẫu: lấy tên/ID database thật từ binding `DB` của Worker hiện tại và điền vào
-  `env.production.d1_databases`. Đây là thông tin cấu hình, không phải secret. Giữ nguyên database đang dùng.
+- Kiểm tra `env.production.d1_databases` khớp đúng `database_name` và `database_id` của binding `DB` đang dùng trên Cloudflare (không tạo database mới). Đây là thông tin định danh cấu hình, không phải secret.
 - Production branch: `main`; root directory: `/`.
 - Build command: `pnpm web:build`.
 - **Deploy command: `pnpm web:deploy:production`**. Lệnh này chạy migration D1 remote trước khi deploy Worker,
