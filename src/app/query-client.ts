@@ -1,8 +1,11 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { AppError } from '@/shared/api/client';
+import { AppError, isAbortError, isRetryableError } from '@/shared/api/client';
+
+const isWeb = import.meta.env.MODE === 'web';
 
 function toastError(error: Error) {
+  if (isAbortError(error)) return;
   if (error instanceof AppError && error.code === '401') return;
   toast.error(error.message || 'Đã xảy ra lỗi.');
 }
@@ -10,10 +13,12 @@ function toastError(error: Error) {
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: Infinity,
-      gcTime: 5 * 60_000,
+      staleTime: isWeb ? 30_000 : Infinity,
+      gcTime: 10 * 60_000,
       refetchOnWindowFocus: false,
-      retry: false,
+      refetchOnReconnect: isWeb,
+      retry: (failureCount, error) => isWeb && failureCount < 2 && isRetryableError(error),
+      retryDelay: (attempt) => Math.min(400 * 2 ** attempt, 3_000),
     },
   },
   queryCache: new QueryCache({ onError: toastError }),

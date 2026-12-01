@@ -4,9 +4,9 @@ import type { Page, PageParams } from '@/shared/api/types';
 import { uploadExam, type UploadProgress } from './upload';
 
 export const examService = {
-  list: (p: { subjectId: Id; query?: string } & PageParams<TimeCursor>) =>
-    call<Page<ExamSummary, TimeCursor>>('exam_list', { req: p }),
-  get: (id: Id) => call<ExamSummary>('exam_get', { req: { id } }),
+  list: (p: { subjectId: Id; query?: string } & PageParams<TimeCursor>, signal?: AbortSignal) =>
+    call<Page<ExamSummary, TimeCursor>>('exam_list', { req: p }, { signal }),
+  get: (id: Id, signal?: AbortSignal) => call<ExamSummary>('exam_get', { req: { id } }, { signal }),
   create: (subjectId: Id, input: ExamInput, onProgress?: (progress: UploadProgress) => void) =>
     import.meta.env.MODE === 'web' ? uploadExam({ subjectId }, input, onProgress)
       : call<ExamSummary>('exam_create', { req: { subjectId, input } }),

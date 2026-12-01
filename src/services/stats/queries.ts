@@ -5,17 +5,17 @@ import { statsService } from './service';
 export const useStatsTotals = () =>
   useQuery({
     queryKey: statsKeys.totals(),
-    queryFn: () => statsService.totals(),
+    queryFn: ({ signal }) => statsService.totals(signal),
   });
 
 export const useStatsRecentAttempts = (limit = 10) =>
   useQuery({
     queryKey: statsKeys.recent(limit),
-    queryFn: () => statsService.recentAttempts(limit),
+    queryFn: ({ signal }) => statsService.recentAttempts(limit, signal),
   });
 
 export const useStatsAvgBySubject = () =>
   useQuery({
     queryKey: statsKeys.avgBySubject(),
-    queryFn: () => statsService.avgBySubject(),
+    queryFn: ({ signal }) => statsService.avgBySubject(signal),
   });

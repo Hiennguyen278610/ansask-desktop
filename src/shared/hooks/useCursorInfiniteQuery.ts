@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
-import { useInfiniteQuery, type QueryKey } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, type QueryKey } from '@tanstack/react-query';
 import type { Page, PageParams } from '@/shared/api/types';
 
 export function useCursorInfiniteQuery<T, C>(opts: {
   queryKey: QueryKey;
-  fetchPage: (p: PageParams<NoInfer<C>>) => Promise<Page<T, C>>;
+  fetchPage: (p: PageParams<NoInfer<C>>, signal?: AbortSignal) => Promise<Page<T, C>>;
   limit?: number;
   enabled?: boolean;
 }) {
@@ -12,8 +12,9 @@ export function useCursorInfiniteQuery<T, C>(opts: {
   const q = useInfiniteQuery({
     queryKey,
     enabled,
+    placeholderData: keepPreviousData,
     initialPageParam: null as C | null,
-    queryFn: ({ pageParam }) => fetchPage({ cursor: pageParam as C | null, limit }),
+    queryFn: ({ pageParam, signal }) => fetchPage({ cursor: pageParam as C | null, limit }, signal),
     getNextPageParam: (last: Page<T, C>) => last.nextCursor,
   });
 

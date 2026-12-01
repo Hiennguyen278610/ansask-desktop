@@ -12,9 +12,7 @@ import {
   type ParseError,
 } from '@/domain/exam-format';
 import type { Id } from '@/domain/types';
-import { examKeys } from '@/services/exam/keys';
-import { useCreateExam } from '@/services/exam/queries';
-import { questionService } from '@/services/question/service';
+import { examQuestionsOptions, examReviewOptions, useCreateExam } from '@/services/exam/queries';
 
 export interface ImportFileError {
   fileName: string;
@@ -149,7 +147,7 @@ export function useExamIO(subjectId: Id) {
   const exportExam = async (examId: Id, title: string, format: 'txt' | 'json' = 'txt') => {
     if (import.meta.env.MODE === 'web') {
       try {
-        const questions = await qc.query({ queryKey: examKeys.review(examId), queryFn: () => questionService.review(examId) });
+        const questions = await qc.query(examReviewOptions(examId));
         const content = format === 'json' ? toJson(questions, title) : toText(questions, title);
         const address = URL.createObjectURL(new Blob([content], { type: format === 'json' ? 'application/json' : 'text/plain;charset=utf-8' }));
         const link = document.createElement('a');
@@ -163,10 +161,7 @@ export function useExamIO(subjectId: Id) {
       }
       return;
     }
-    const questions = await qc.query({
-      queryKey: examKeys.questions(examId),
-      queryFn: () => questionService.listAll(examId),
-    });
+    const questions = await qc.query(examQuestionsOptions(examId));
     const path = await save({
       defaultPath: `${examId}.${format}`,
       filters: [
