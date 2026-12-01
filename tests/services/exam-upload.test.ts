@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExamInput } from '@/domain/types';
 import { MAX_EXAM_QUESTIONS, MAX_QUESTION_BATCH_BYTES } from '@/domain/exam-limits';
-import { call } from '@/shared/api/client';
+import { AppError, call } from '@/shared/api/client';
 import { uploadExam } from '@/services/exam/upload';
 
 vi.mock('@/shared/api/client', async (importOriginal) => ({
@@ -72,21 +72,23 @@ describe('sequential exam upload client', () => {
     expect(chunks.length).toBeGreaterThan(1);
   });
 
-  it('retries a lost response with the same upload ID and offset', async () => {
+  it('retries a lost response or timeout with the same upload ID and offset', async () => {
     server();
     const handler = vi.mocked(call).getMockImplementation()!;
-    let lost = false;
+    let failures = 0;
     vi.mocked(call).mockImplementation(async (command, args) => {
-      if (command === 'exam_upload_chunk' && !lost) {
-        lost = true;
-        throw new TypeError('Network error');
+      if (command === 'exam_upload_chunk' && failures < 2) {
+        failures++;
+        if (failures === 1) throw new TypeError('Network error');
+        throw new AppError('TIMEOUT', 'Kết nối máy chủ quá lâu.');
       }
       return handler(command, args);
     });
     await uploadExam({ subjectId: 'subject' }, makeInput(1));
     const chunks = vi.mocked(call).mock.calls.filter(([command]) => command === 'exam_upload_chunk');
-    expect(chunks).toHaveLength(2);
+    expect(chunks).toHaveLength(3);
     expect(chunks[0][1]).toEqual(chunks[1][1]);
+    expect(chunks[1][1]).toEqual(chunks[2][1]);
   });
 
   it('cancels staged data on validation failure and rejects oversized exams before sending', async () => {

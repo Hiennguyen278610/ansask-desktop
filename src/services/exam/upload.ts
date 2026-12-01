@@ -1,6 +1,6 @@
 import type { ExamInput, ExamSummary } from '@/domain/types';
 import { MAX_EXAM_BYTES, MAX_EXAM_QUESTIONS, MAX_QUESTION_BATCH_BYTES, QUESTION_BATCH_SIZE } from '@/domain/exam-limits';
-import { AppError, call } from '@/shared/api/client';
+import { AppError, call, isRetryableError } from '@/shared/api/client';
 
 export type UploadProgress = { received: number; total: number };
 
@@ -9,8 +9,7 @@ async function uploadCall<T>(command: string, req: Record<string, unknown>): Pro
     try {
       return await call<T>(command, { req });
     } catch (error) {
-      const retryable = error instanceof TypeError || (error instanceof AppError && Number(error.code) >= 500);
-      if (!retryable || attempt >= 2) throw error;
+      if (!isRetryableError(error) || attempt >= 2) throw error;
       await new Promise((resolve) => setTimeout(resolve, 300 * 2 ** attempt));
     }
   }

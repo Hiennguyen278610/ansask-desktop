@@ -1,3 +1,5 @@
+import { AppError, fetchWithTimeout } from '@/shared/api/client';
+
 export type Role = 'admin' | 'user';
 export type User = {
   id: string;
@@ -18,12 +20,20 @@ export class AuthError extends Error {
 }
 
 export async function authRequest<T>(path: string, method = 'GET', input?: unknown): Promise<T> {
-  const response = await fetch(`/api${path}`, {
-    method,
-    credentials: 'same-origin',
-    headers: input === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: input === undefined ? undefined : JSON.stringify(input),
-  });
+  let response: Response;
+  try {
+    response = await fetchWithTimeout(`/api${path}`, {
+      method,
+      credentials: 'same-origin',
+      headers: input === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: input === undefined ? undefined : JSON.stringify(input),
+    });
+  } catch (error) {
+    if (error instanceof AppError && error.code === 'TIMEOUT') {
+      throw new AuthError(408, error.message);
+    }
+    throw error;
+  }
   const payload = await response.json().catch(() => null);
   if (!response.ok) throw new AuthError(response.status, payload?.message ?? 'Không thể xử lý yêu cầu.');
   if (payload === null) throw new Error('Phản hồi máy chủ không hợp lệ.');
