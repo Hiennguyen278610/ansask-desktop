@@ -102,7 +102,7 @@ export async function examUploadCommand(db: D1Database, user: string, command: s
 
   if (upload.result) return Response.json(JSON.parse(upload.result));
   if (upload.received !== upload.total) return error(`Chưa nhận đủ câu hỏi (${upload.received}/${upload.total}).`, 409);
-  // SQLite assembles already validated chunks. No 600-question parse/validation in the Worker.
+  // SQLite assembles already validated chunks. No 500-question parse/validation in the Worker.
   const assembled = `(SELECT json_group_array(json(value)) FROM (
     SELECT j.value FROM web_exam_upload_chunks c, json_each(c.payload) j
     WHERE c.upload_id = u.id ORDER BY c.offset, CAST(j.key AS INTEGER)))`;

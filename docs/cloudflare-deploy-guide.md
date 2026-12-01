@@ -88,7 +88,7 @@ Sau `pnpm web:migrate`, đăng nhập admin để tạo thêm tài khoản ngư�
 4. **Deploy production khi staging đạt.** Lặp lại `pnpm web:build`, `migrations list`, `migrations apply`, `node web-worker/bootstrap-admin.mjs admin --remote --env production` và `wrangler deploy --env production`. Luôn giữ tương thích ngược cho migration D1 vì rollback Worker không tự rollback schema D1.
 5. **Chốt Custom Domain.** Vào **Settings → Domains & Routes → Add → Custom Domain**, cập nhật `APP_ORIGIN` khớp domain, giữ `workers_dev: false` và `preview_urls: false`, sau đó xác minh HTTPS + auth + đổi mật khẩu trước khi cấp tài khoản cho người dùng. [Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
 
-## Bộ đề tối đa 600 câu và gửi tuần tự từng đợt
+## Bộ đề tối đa 500 câu và gửi tuần tự từng đợt
 
 Bản Web gửi câu hỏi qua `exam_upload_begin` → `exam_upload_chunk` → `exam_upload_commit`.
 Mỗi đợt tối đa 100 câu và 600.000 byte JSON UTF-8; trình duyệt chờ đợt trước lưu thành công mới gửi tiếp.

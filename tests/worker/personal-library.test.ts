@@ -502,7 +502,7 @@ describe('Personal library ownership & take-only sharing', () => {
   });
 });
 
-describe('600-question uploads and paged reads', () => {
+describe('500-question uploads and paged reads', () => {
   const alice: TestUser = { id: 'alice', role: 'user', permissions: 0 };
   const bob: TestUser = { id: 'bob', role: 'user', permissions: 0 };
   let h: ReturnType<typeof createHarness>;
@@ -513,7 +513,7 @@ describe('600-question uploads and paged reads', () => {
   }));
   const begin = async (total: number, id?: string) => {
     const uploadId = crypto.randomUUID();
-    const result = await h.call(alice, 'exam_upload_begin', { uploadId, title: 'Đề 600 câu', total,
+    const result = await h.call(alice, 'exam_upload_begin', { uploadId, title: 'Đề 500 câu', total,
       ...(id ? { id } : { subjectId }) });
     return { uploadId, ...result };
   };
@@ -524,11 +524,11 @@ describe('600-question uploads and paged reads', () => {
     subjectId = (await h.call(alice, 'subject_create', { name: 'Toán' })).data.id;
   });
 
-  it('stages six sequential batches, commits atomically and returns the same receipt on retry', async () => {
-    const upload = await begin(600);
+  it('stages five sequential batches, commits atomically and returns the same receipt on retry', async () => {
+    const upload = await begin(500);
     expect(upload.status).toBe(200);
-    const qs = questions(600);
-    for (let offset = 0; offset < 600; offset += 100) {
+    const qs = questions(500);
+    for (let offset = 0; offset < 500; offset += 100) {
       const chunk = { uploadId: upload.uploadId, offset, questions: qs.slice(offset, offset + 100) };
       expect((await h.call(alice, 'exam_upload_chunk', chunk)).data.received).toBe(offset + 100);
       // Lost-response retries never append duplicate questions.
@@ -537,7 +537,7 @@ describe('600-question uploads and paged reads', () => {
     }
     const commit = await h.call(alice, 'exam_upload_commit', { uploadId: upload.uploadId });
     expect(commit.status).toBe(200);
-    expect(commit.data).toMatchObject({ title: 'Đề 600 câu', questionCount: 600, isOwner: true, sharedAll: false });
+    expect(commit.data).toMatchObject({ title: 'Đề 500 câu', questionCount: 500, isOwner: true, sharedAll: false });
     expect((await h.call(alice, 'exam_upload_commit', { uploadId: upload.uploadId })).data).toEqual(commit.data);
     expect(h.sqlite.prepare('SELECT count(*) AS n FROM web_exam_upload_chunks').get()).toMatchObject({ n: 0 });
     const stored = h.sqlite.prepare('SELECT questions FROM web_quizzes WHERE id = ?').get(commit.data.id) as { questions: string };
@@ -545,29 +545,29 @@ describe('600-question uploads and paged reads', () => {
 
     let revision: number | undefined;
     const all: { id: string; options: { id: string; isCorrect: boolean }[] }[] = [];
-    for (let offset = 0; offset < 600; offset += 100) {
+    for (let offset = 0; offset < 500; offset += 100) {
       const page = await h.call(alice, 'question_list_page', { examId: commit.data.id, offset, revision });
       expect(page.status).toBe(200);
       expect(page.data.items).toHaveLength(100);
-      expect(page.data.nextOffset).toBe(offset === 500 ? null : offset + 100);
+      expect(page.data.nextOffset).toBe(offset === 400 ? null : offset + 100);
       expect(page.data.items[0].id).toBe(String(offset));
       expect(page.data.items[0].options[0].isCorrect).toBe(false);
       revision = page.data.revision;
       all.push(...page.data.items);
     }
-    const review = await h.call(alice, 'question_list_page', { examId: commit.data.id, offset: 500, review: true });
+    const review = await h.call(alice, 'question_list_page', { examId: commit.data.id, offset: 400, review: true });
     expect(review.data.items[0].options[0].isCorrect).toBe(true);
     expect((await h.call(alice, 'flashcard_check', { examId: commit.data.id, startedAt: 222,
-      questionId: '599', optionId: '599-0' })).data).toEqual({ correct: true });
+      questionId: '499', optionId: '499-0' })).data).toEqual({ correct: true });
     const answers = Object.fromEntries(all.map((q) => [q.id, q.options[0].id]));
     const session = { examId: commit.data.id, questions: all, mode: 'quiz', startedAt: 12345,
-      elapsedSec: 60, currentIndex: 599, answers };
+      elapsedSec: 60, currentIndex: 499, answers };
     expect((await h.call(alice, 'session_save', session)).status).toBe(200);
-    expect((await h.call(alice, 'session_get', { examId: commit.data.id })).data.questions).toHaveLength(600);
+    expect((await h.call(alice, 'session_get', { examId: commit.data.id })).data.questions).toHaveLength(500);
     const attempt = await h.call(alice, 'attempt_save', { ...session,
       answers: Object.fromEntries(all.map((q) => [q.id, { selectedOptionId: q.options[0].id }])) });
     expect(attempt.status).toBe(200);
-    expect((await h.call(alice, 'attempt_get', { id: attempt.data.id })).data).toMatchObject({ correct: 600, total: 600, score: 10 });
+    expect((await h.call(alice, 'attempt_get', { id: attempt.data.id })).data).toMatchObject({ correct: 500, total: 500, score: 10 });
   });
 
   it('preserves an existing exam until a complete update, increments revision and clears stale drafts', async () => {
@@ -590,7 +590,7 @@ describe('600-question uploads and paged reads', () => {
   });
 
   it('rejects over-limit, out-of-order, invalid and mismatched retry batches without changing progress', async () => {
-    expect((await begin(601)).status).toBe(400);
+    expect((await begin(501)).status).toBe(400);
     const upload = await begin(152);
     const key = { uploadId: upload.uploadId };
     expect((await h.call(alice, 'exam_upload_chunk', { ...key, offset: 0, questions: questions(101) })).status).toBe(400);
@@ -604,7 +604,7 @@ describe('600-question uploads and paged reads', () => {
     expect((await h.call(alice, 'exam_upload_chunk', { ...key, offset: 0, questions: changed })).status).toBe(409);
     expect(h.sqlite.prepare('SELECT received FROM web_exam_uploads WHERE id = ?').get(upload.uploadId)).toMatchObject({ received: 100 });
     // Beginning the same operation again returns the durable progress.
-    expect((await h.call(alice, 'exam_upload_begin', { ...key, subjectId, title: 'Đề 600 câu', total: 152 })).data.received).toBe(100);
+    expect((await h.call(alice, 'exam_upload_begin', { ...key, subjectId, title: 'Đề 500 câu', total: 152 })).data.received).toBe(100);
   });
 
   it('enforces ownership, expiry, cancellation and concurrent edit protection', async () => {
@@ -645,10 +645,10 @@ describe('600-question uploads and paged reads', () => {
   });
 
   it('enforces byte limits across UTF-8 batches and reports direct-save validation errors', async () => {
-    expect((await h.call(alice, 'exam_create', { subjectId, input: { title: 'Too many', questions: questions(601) } })).status).toBe(400);
+    expect((await h.call(alice, 'exam_create', { subjectId, input: { title: 'Too many', questions: questions(501) } })).status).toBe(400);
     const invalid = await h.call(alice, 'exam_create', { subjectId, input: { title: 'No questions', questions: [] } });
     expect(invalid.data.message).toContain('input.questions');
-    const upload = await begin(600);
+    const upload = await begin(500);
     const large = questions(100).map((q) => ({ ...q, content: 'ấ'.repeat(1000) }));
     const huge = questions(100).map((q) => ({ ...q, content: 'ấ'.repeat(3000) }));
     expect((await h.call(alice, 'exam_upload_chunk', { uploadId: upload.uploadId, offset: 0, questions: huge })).status).toBe(413);

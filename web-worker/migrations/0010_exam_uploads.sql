@@ -8,7 +8,7 @@ CREATE TABLE web_exam_uploads (
   expected_revision INTEGER,
   expected_updated_at INTEGER,
   expected_title TEXT,
-  total INTEGER NOT NULL CHECK (total BETWEEN 1 AND 600),
+  total INTEGER NOT NULL CHECK (total BETWEEN 1 AND 500),
   received INTEGER NOT NULL DEFAULT 0,
   bytes INTEGER NOT NULL DEFAULT 2,
   expires_at INTEGER NOT NULL,

@@ -27,7 +27,7 @@ function server() {
       expect(questions.length).toBeLessThanOrEqual(100);
       expect(new TextEncoder().encode(JSON.stringify(questions)).byteLength).toBeLessThanOrEqual(MAX_QUESTION_BATCH_BYTES);
       received += questions.length;
-      return { received, total: 600 };
+      return { received, total: 500 };
     }
     if (command === 'exam_upload_commit') return { id: 'exam', questionCount: received };
     return null;
@@ -35,15 +35,15 @@ function server() {
 }
 
 describe('sequential exam upload client', () => {
-  it('awaits each 100-question batch and commits only after all 600 are acknowledged', async () => {
+  it('awaits each 100-question batch and commits only after all 500 are acknowledged', async () => {
     server();
     const progress = vi.fn();
-    const result = await uploadExam({ subjectId: 'subject' }, makeInput(600), progress);
-    expect(result.questionCount).toBe(600);
+    const result = await uploadExam({ subjectId: 'subject' }, makeInput(500), progress);
+    expect(result.questionCount).toBe(500);
     expect(vi.mocked(call).mock.calls.map(([command]) => command)).toEqual([
-      'exam_upload_begin', ...Array(6).fill('exam_upload_chunk'), 'exam_upload_commit',
+      'exam_upload_begin', ...Array(5).fill('exam_upload_chunk'), 'exam_upload_commit',
     ]);
-    expect(progress.mock.calls.map(([p]) => p.received)).toEqual([0, 100, 200, 300, 400, 500, 600]);
+    expect(progress.mock.calls.map(([p]) => p.received)).toEqual([0, 100, 200, 300, 400, 500]);
   });
 
   it('does not send the next batch before the previous request completes', async () => {
@@ -98,7 +98,7 @@ describe('sequential exam upload client', () => {
     await expect(uploadExam({ id: 'exam' }, makeInput(1))).rejects.toThrow('Invalid answer');
     expect(vi.mocked(call).mock.calls.map(([command]) => command)).toEqual(['exam_upload_begin', 'exam_upload_chunk', 'exam_upload_cancel']);
     vi.mocked(call).mockClear();
-    await expect(uploadExam({ id: 'exam' }, makeInput(MAX_EXAM_QUESTIONS + 1))).rejects.toThrow('600');
+    await expect(uploadExam({ id: 'exam' }, makeInput(MAX_EXAM_QUESTIONS + 1))).rejects.toThrow('500');
     const large = makeInput(100);
     large.questions.forEach((q) => { q.content = 'ấ'.repeat(10000); });
     await expect(uploadExam({ id: 'exam' }, large)).rejects.toThrow('1,4 MB');
