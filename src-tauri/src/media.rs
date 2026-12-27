@@ -1,11 +1,9 @@
-#[cfg(target_os = "android")]
 use base64::{engine::general_purpose::STANDARD, Engine};
 use std::{
     fs,
     io::Write,
     path::{Path, PathBuf},
 };
-#[cfg(target_os = "android")]
 use tauri::Manager;
 
 const LIMIT: u64 = 10_000_000;
@@ -55,7 +53,6 @@ fn verify(dir: &Path, path: &Path) -> Result<(), String> {
     check_size(meta.len())
 }
 
-#[cfg(target_os = "android")]
 fn directory(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(app
         .path()
@@ -64,7 +61,6 @@ fn directory(app: &tauri::AppHandle) -> Result<PathBuf, String> {
         .join("question-images"))
 }
 
-#[cfg(target_os = "android")]
 #[tauri::command]
 pub async fn save_image(app: tauri::AppHandle, encoded: String) -> Result<PathBuf, String> {
     // Android WebView uses JSON IPC. Avoid allocating millions of JSON numbers.
@@ -75,7 +71,6 @@ pub async fn save_image(app: tauri::AppHandle, encoded: String) -> Result<PathBu
     store(&directory(&app)?, &bytes)
 }
 
-#[cfg(target_os = "android")]
 #[tauri::command]
 pub async fn read_image(
     app: tauri::AppHandle,

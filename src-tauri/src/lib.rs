@@ -1,7 +1,6 @@
 mod commands;
 pub mod db;
 pub mod error;
-#[cfg(any(target_os = "android", test))]
 mod media;
 pub mod models;
 pub mod state;
@@ -22,9 +21,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            #[cfg(target_os = "android")]
             media::save_image,
-            #[cfg(target_os = "android")]
             media::read_image,
             commands::subject_list,
             commands::subject_create,

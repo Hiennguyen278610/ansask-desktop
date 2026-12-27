@@ -1,17 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
-import { checkImages, insertImage, limit, splitImage, upload, validateImage } from '@/platform/android/image';
+import { checkImages, insertImage, limit, splitImage, upload, validateImage } from '@/platform/native/image';
 import { parseJson, parseText, toJson, toText } from '@/domain/exam-format';
 import { PROMPT_JSON, PROMPT_TEXT } from '@/features/ai-guide/prompts';
 import { call } from '@/shared/api/client';
 
-vi.mock('@/platform/media', () => import('@/platform/android'));
+vi.mock('@/platform/media', () => import('@/platform/native'));
 vi.mock('@/shared/api/client', () => ({ call: vi.fn() }));
 
 const path = '/data/user/0/com.ansask.desktop/files/question-images/test.jpg';
 const tag = `[img:${path}]`;
 const options = [{ content: 'A', isCorrect: false }, { content: 'B', isCorrect: true }];
 
-describe('Android question images', () => {
+describe('Native question images', () => {
   it.each([0, 2, 4])('inserts at offset %i', (cursor) => {
     const text = 'Hình';
     expect(insertImage(text, cursor, path)).toBe(text.slice(0, cursor) + tag + text.slice(cursor));
@@ -64,4 +64,11 @@ describe('Android question images', () => {
     expect(steps.every(i => i >= 0)).toBe(true);
     expect(steps).toEqual([...steps].sort((a,b) => a-b));
   });
+});
+
+it('retains a Windows drive path through both source formats', () => {
+  const content = String.raw`Hình [img:C:\Users\An\AppData\Roaming\question-images\image.jpg]`;
+  expect(validateImage(content)).toBeUndefined();
+  expect(parseText(toText([{ content, options }]))).toMatchObject({ ok: true, value: [{ content }] });
+  expect(parseJson(toJson([{ content, options }]))).toMatchObject({ ok: true, value: [{ content }] });
 });

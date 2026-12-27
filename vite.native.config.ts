@@ -5,7 +5,7 @@ import base from './vite.config';
 export default mergeConfig(base, {
   resolve: {
     alias: [
-      { find: '@/platform/media', replacement: path.resolve(__dirname, 'src/platform/android/index.ts') },
+      { find: '@/platform/media', replacement: path.resolve(__dirname, 'src/platform/native/index.ts') },
     ],
   },
 });

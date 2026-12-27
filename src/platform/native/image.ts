@@ -18,7 +18,7 @@ export function validateImage(text: string) {
   if (!count) return;
   if (count > 1) return 'Mỗi câu chỉ được có một ảnh.';
   const image = splitImage(text);
-  if (!image || (image.path !== 'upload' && !image.path.startsWith('/'))) {
+  if (!image || (image.path !== 'upload' && !/^(?:\/|[A-Za-z]:[\\/])/.test(image.path))) {
     return 'Dùng [img:upload] hoặc đường dẫn ảnh tuyệt đối của ứng dụng.';
   }
 }
