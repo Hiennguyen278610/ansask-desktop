@@ -1,3 +1,4 @@
+import { media } from '@/platform/media';
 import { useState } from 'react';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { ArrowLeft, Plus, Search, Share2, Upload } from 'lucide-react';
@@ -89,7 +90,7 @@ export function ExamListPage() {
             Nhập bộ đề
           </Button>
         )}
-        {isOwner && (!isMobile || isWeb) && (
+        {isOwner && (!isMobile || isWeb || !!media) && (
           <Button onClick={() => navigate({ to: '/exams/$subjectId/new', params: { subjectId } })}>
             <Plus className="h-4 w-4" />
             Tạo đề
@@ -133,7 +134,7 @@ export function ExamListPage() {
                 ? 'Thử tìm với từ khóa khác.'
                 : !isOwner
                   ? 'Chủ môn học chưa thêm bộ đề nào vào môn này.'
-                  : isMobile && !isWeb
+                  : isMobile && !isWeb && !media
                     ? 'Nhấn “Nhập bộ đề” để nhập bộ đề TXT hoặc JSON từ máy tính.'
                     : 'Bạn có thể nhập nhiều bộ đề từ file TXT/JSON hoặc tạo đề mới.'
             }

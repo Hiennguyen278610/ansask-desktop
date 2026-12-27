@@ -1,0 +1,6 @@
+{
+  "build": {
+    "beforeDevCommand": "pnpm exec vite --config vite.android.config.ts",
+    "beforeBuildCommand": "pnpm exec tsc -b && pnpm exec vite build --config vite.android.config.ts"
+  }
+}

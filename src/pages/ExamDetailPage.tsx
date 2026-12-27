@@ -1,3 +1,4 @@
+import { media } from '@/platform/media';
 import { useState } from 'react';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import {
@@ -335,7 +336,7 @@ export function ExamDetailPage() {
                 <DialogTitle>Thao tác bộ đề</DialogTitle>
               </DialogHeader>
               <div className="mt-3 grid gap-2">
-                {isWeb && isOwner && canPractice && (
+                {(isWeb || !!media) && isOwner && canPractice && (
                   <Button
                     type="button"
                     variant="outline"
@@ -363,7 +364,7 @@ export function ExamDetailPage() {
                     Đổi tên bộ đề
                   </Button>
                 )}
-                {isWeb && canReview && canPractice && (
+                {(isWeb || !!media) && canReview && canPractice && (
                   <>
                     <Button
                       type="button"

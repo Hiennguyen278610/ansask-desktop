@@ -1,3 +1,4 @@
+import { media } from '@/platform/media';
 import { useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import type { Question } from '@/domain/types';
@@ -41,12 +42,12 @@ export function ExamQuestionList({ questions, showAnswers }: ExamQuestionListPro
             style={{ transform: `translateY(${row.start - v.options.scrollMargin}px)` }}
           >
             <div className="rounded-[var(--radius-lg)] bg-[var(--surface)] p-5">
-              <div className="flex items-start gap-2">
+              <div className="flex items-start gap-2" style={media?.layout(q.content)}>
                 <span className="shrink-0 rounded-[var(--radius-sm)] bg-[var(--surface-muted)] px-2 py-0.5 text-xs font-semibold text-[var(--text-muted)]">
                   Câu {row.index + 1}
                 </span>
                 <p className="whitespace-pre-wrap text-sm font-medium text-[var(--text)]">
-                  {q.content}
+                  {media ? <media.Content text={q.content} /> : q.content}
                 </p>
               </div>
               <div className="mt-3 space-y-2">

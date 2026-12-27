@@ -1,3 +1,4 @@
+import { media } from '@/platform/media';
 import type { DraftExam, DraftQuestion, ExamInput } from '../types';
 
 export interface ParseError {
@@ -32,6 +33,14 @@ export function validateQuestions(
     const qNum = qi + 1;
     const qLine = lineLookup?.(qi);
     const qPath = usePath ? `[${qi}]` : undefined;
+
+    const imageError = media?.validateImage(q.content);
+    if (imageError) {
+      errors.push({
+        line: qLine, path: qPath ? `${qPath}.ask` : undefined,
+        questionIndex: qi, message: `Câu ${qNum}: ${imageError}`,
+      });
+    }
 
     if (!q.content.trim()) {
       errors.push({
