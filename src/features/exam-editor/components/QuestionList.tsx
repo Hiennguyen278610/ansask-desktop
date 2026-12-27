@@ -30,8 +30,8 @@ export const QuestionList = forwardRef<QuestionListHandle>((_, ref) => {
     v.scrollToIndex(index, { align: 'start' });
     const targetUid = questions[index].uid;
     requestAnimationFrame(() => {
-      const el = scrollRef.current?.querySelector<HTMLTextAreaElement>(
-        `textarea[data-question-uid="${targetUid}"]`,
+      const el = scrollRef.current?.querySelector<HTMLElement>(
+        `[data-question-uid="${targetUid}"]`,
       );
       el?.focus();
     });

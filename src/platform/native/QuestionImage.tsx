@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { call } from '@/shared/api/client';
-import { ImagePlus } from 'lucide-react';
+import { Check, ImagePlus, Pencil, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { AutoGrowTextarea } from '@/shared/components/form/AutoGrowTextarea';
 import { Button } from '@/shared/components/ui/button';
@@ -52,12 +52,19 @@ export function Editor({ uid, text, onChange }: EditorProps) {
   const image = splitImage(text);
   const problem = validateImage(text);
 
+  const [editing, setEditing] = useState(false);
+  const latest = useRef(text);
+  useLayoutEffect(() => { latest.current = text; }, [text]);
+
   async function choose(file?: File) {
     if (!file || busy) return;
     setBusy(true);
     try {
       const path = await upload(file);
-      if (field.current?.value === text) onChange(insertImage(text, cursor.current, path));
+      if (input.current && latest.current === text) {
+        onChange(insertImage(text, cursor.current, path));
+        setEditing(false);
+      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
     } finally {
@@ -65,36 +72,64 @@ export function Editor({ uid, text, onChange }: EditorProps) {
     }
   }
 
-  const button = <Button type="button" variant="outline" size="sm" disabled={busy || !!problem}
-    onClick={() => {
-      cursor.current = field.current?.selectionStart ?? text.length;
-      input.current?.click();
-    }}>
-    <ImagePlus size={16} />
-    {busy ? 'Đang lưu…' : image && image.path !== 'upload' ? 'Đổi ảnh' : 'Tải ảnh lên'}
-  </Button>;
+  function pick() {
+    cursor.current = field.current?.selectionStart ?? text.length;
+    input.current?.click();
+  }
 
-  return <div style={{ width: '100%', marginTop: 8, overflowWrap: 'anywhere' }}>
-    <AutoGrowTextarea ref={field} data-question-uid={uid} value={text} readOnly={busy}
-      placeholder="Nội dung câu hỏi" className="font-medium" onChange={e => onChange(e.target.value)} />
+  if (problem) {
+    return <div role="alert">
+      Cú pháp ảnh không hợp lệ. Kiểm tra phần TXT / JSON hoặc
+      <Button type="button" size="sm" variant="ghost"
+        onClick={() => onChange(text.replace(/\[img:[^\]\r\n]*(?:\]|$)/gm, ''))}>
+        Gỡ thẻ ảnh
+      </Button>
+    </div>;
+  }
+
+  const before = image?.before ?? text;
+  const after = image?.after ?? '';
+  const tag = text.slice(before.length, text.length - after.length);
+  const attached = image && image.path !== 'upload';
+
+  function segment(side: 'before' | 'after') {
+    const first = side === 'before';
+    const value = first ? before : after;
+    if (!editing) return value && <div style={{ whiteSpace: 'pre-wrap' }}>{value}</div>;
+    const label = first ? 'Nội dung câu hỏi' : 'Nội dung sau ảnh';
+    return <AutoGrowTextarea ref={first ? field : undefined} autoFocus={first}
+      aria-label={label} placeholder={label} value={value} readOnly={busy}
+      className="font-medium" style={{ border: 0, paddingInline: 0 }}
+      onChange={e => onChange(first ? e.target.value + tag + after : before + tag + e.target.value)} />;
+  }
+
+  return <div style={{ marginTop: 8, overflowWrap: 'anywhere' }} className="text-sm font-medium">
     <input ref={input} type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif"
       onChange={e => {
         const file = e.target.files?.[0];
         e.target.value = '';
         void choose(file);
       }} />
-    {problem ? <span role="alert">{problem}</span> : <>
-      {image && <div style={{ whiteSpace: 'pre-wrap', marginBlock: 8 }}>
-        {image.before}
-        {image.path === 'upload' ? <div>{button}</div> : <Picture key={image.path} path={image.path} />}
-        {image.after}
-      </div>}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        {image?.path !== 'upload' && button}
-        {image && <Button type="button" size="sm" variant="ghost" disabled={busy}
-          onClick={() => onChange(image.before + image.after)}>Gỡ ảnh</Button>}
-        <small>1 ảnh · Tối đa 10 MB</small>
-      </div>
-    </>}
+    {segment('before')}
+    {attached && <Picture key={image.path} path={image.path} />}
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBlock: 8, flexWrap: 'wrap' }}>
+      <Button type="button" variant="outline" size="sm" disabled={busy} onClick={pick}
+        title="Tối đa 1 ảnh, 10 MB"
+        style={image && !attached ? { flex: 1, height: 52, borderStyle: 'dashed' } : undefined}>
+        <ImagePlus size={16} />
+        {busy ? 'Đang lưu…' : attached ? 'Đổi ảnh' : 'Tải ảnh lên'}
+      </Button>
+      {image && <Button type="button" size="sm" variant="ghost" disabled={busy}
+        onClick={() => onChange(before + after)}>
+        <X size={16} /> Gỡ ảnh
+      </Button>}
+      {!image && <small>1 ảnh · Tối đa 10 MB</small>}
+    </div>
+    {image && segment('after')}
+    <Button type="button" data-question-uid={uid} size="sm" variant="secondary"
+      disabled={busy} onClick={() => setEditing(!editing)} style={{ marginTop: 6 }}>
+      {editing ? <><Check size={15} /> Xong</> :
+        <><Pencil size={15} />{text ? 'Sửa nội dung' : 'Thêm nội dung câu hỏi'}</>}
+    </Button>
   </div>;
 }
