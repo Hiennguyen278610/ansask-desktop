@@ -1,3 +1,4 @@
+import { media } from '@/platform/media';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { sessionService } from '@/services/session/service';
@@ -48,12 +49,12 @@ export function FlashcardView({ onFinish }: { onFinish: () => void }) {
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto p-4 pb-24 md:p-6 md:pb-6">
         <div className="mx-auto max-w-2xl rounded-[var(--radius-lg)] bg-[var(--surface)] p-4 shadow-[var(--shadow-elevated)] md:p-6">
-          <div className="flex items-start gap-2.5">
+          <div className="flex items-start gap-2.5" style={media?.layout(q.content)}>
             <span className="shrink-0 rounded-[var(--radius-sm)] bg-[var(--surface-muted)] px-2 py-0.5 text-xs font-semibold text-[var(--text-muted)]">
               Câu {index + 1}
             </span>
             <p className="whitespace-pre-wrap text-base font-medium text-[var(--text)]">
-              {q.content}
+              {media ? <media.Content text={q.content} /> : q.content}
             </p>
           </div>
 

@@ -1,3 +1,4 @@
+import { media } from '@/platform/media';
 import { useEffect, useRef, useState } from 'react';
 import { useBlocker, useNavigate, useParams } from '@tanstack/react-router';
 import { nanoid } from 'nanoid';
@@ -26,7 +27,7 @@ function ExamEditor({ mode }: { mode: 'create' | 'edit' }) {
   const examId = params.examId;
   const navigate = useNavigate();
   const isMobile = useIsMobile();
-  const mobileWeb = isMobile && isWeb;
+  const mobileEditor = isMobile && (isWeb || !!media);
   const [pane, setPane] = useState<'questions' | 'source'>('questions');
 
   const questionListRef = useRef<QuestionListHandle>(null);
@@ -137,7 +138,7 @@ function ExamEditor({ mode }: { mode: 'create' | 'edit' }) {
     if (errors.length > 0) {
       toast.error(errors[0].message);
       if (errors[0].questionIndex !== undefined) {
-        if (mobileWeb) setPane('questions');
+        if (mobileEditor) setPane('questions');
         questionListRef.current?.scrollToQuestion(errors[0].questionIndex);
       }
       return;
@@ -183,7 +184,7 @@ function ExamEditor({ mode }: { mode: 'create' | 'edit' }) {
     setPane(nextPane);
   };
 
-  if (isMobile && !mobileWeb) {
+  if (isMobile && !mobileEditor) {
     return (
       <div className="flex h-full items-center justify-center p-6">
         <EmptyState
@@ -233,20 +234,20 @@ function ExamEditor({ mode }: { mode: 'create' | 'edit' }) {
   if (mode === 'edit' && (!examQ.data || !questionsQ.data)) return <GridSkeleton columns={1} />;
 
   return (
-    <div className={`flex h-full flex-col overflow-hidden ${mobileWeb ? 'pb-20' : ''}`}>
+    <div className={`flex h-full flex-col overflow-hidden ${mobileEditor ? 'pb-20' : ''}`}>
       <EditorHeader
         onBack={handleBack}
         onSave={() => { void handleSave().catch(() => undefined); }}
         saving={createExam.isPending || updateExam.isPending}
         progress={createExam.progress ?? updateExam.progress}
       />
-      {mobileWeb && <div inert={createExam.isPending || updateExam.isPending} role="group" aria-label="Chế độ soạn đề" className="flex shrink-0 gap-2 border-b px-3 py-2">
+      {mobileEditor && <div inert={createExam.isPending || updateExam.isPending} role="group" aria-label="Chế độ soạn đề" className="flex shrink-0 gap-2 border-b px-3 py-2">
         <Button size="sm" variant={pane === 'questions' ? 'secondary' : 'ghost'} aria-pressed={pane === 'questions'} onClick={() => handlePaneChange('questions')}>Câu hỏi</Button>
         <Button size="sm" variant={pane === 'source' ? 'secondary' : 'ghost'} aria-pressed={pane === 'source'} onClick={() => handlePaneChange('source')}>TXT / JSON</Button>
       </div>}
       <div inert={createExam.isPending || updateExam.isPending} className="flex min-h-0 flex-1 overflow-hidden">
-        {(!mobileWeb || pane === 'questions') && <QuestionList ref={questionListRef} />}
-        {(!mobileWeb || pane === 'source') && <EditorPane />}
+        {(!mobileEditor || pane === 'questions') && <QuestionList ref={questionListRef} />}
+        {(!mobileEditor || pane === 'source') && <EditorPane />}
       </div>
 
       <ConfirmDialog

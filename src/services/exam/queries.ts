@@ -1,3 +1,4 @@
+import { media } from '@/platform/media';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { ExamInput, ExamSummary, Id, TimeCursor } from '@/domain/types';
@@ -62,6 +63,7 @@ export function useCreateExam(subjectId: Id) {
   const mutation = useMutation({
     mutationFn: async (input: ExamInput) => {
       setProgress(null);
+      if (media) await media.checkImages(input.questions);
       try { return await examService.create(subjectId, input, setProgress); }
       finally { setProgress(null); }
     },
@@ -79,6 +81,7 @@ export function useUpdateExam(subjectId: Id, examId: Id) {
   const mutation = useMutation({
     mutationFn: async (input: ExamInput) => {
       setProgress(null);
+      if (media) await media.checkImages(input.questions);
       try { return await examService.update(examId, input, setProgress); }
       finally { setProgress(null); }
     },

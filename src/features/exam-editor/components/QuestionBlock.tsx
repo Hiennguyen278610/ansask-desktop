@@ -1,3 +1,4 @@
+import { media } from '@/platform/media';
 import { Plus, Trash2 } from 'lucide-react';
 import type { DraftQuestion } from '@/domain/types';
 import { AutoGrowTextarea } from '@/shared/components/form/AutoGrowTextarea';
@@ -24,13 +25,13 @@ export function QuestionBlock({ question, index }: QuestionBlockProps) {
         <span className="mt-1.5 shrink-0 rounded-[var(--radius-sm)] bg-[var(--surface-muted)] px-2 py-1 text-xs font-semibold text-[var(--text-muted)]">
           Câu {index + 1}
         </span>
-        <AutoGrowTextarea
+        {media ? <div style={{ flex: 1 }} /> : <AutoGrowTextarea
           data-question-uid={question.uid}
           value={question.content}
           onChange={(e) => setQuestionContent(question.uid, e.target.value)}
           placeholder="Nội dung câu hỏi"
           className="flex-1 font-medium"
-        />
+        />}
         <button
           type="button"
           onClick={() => removeQuestion(question.uid)}
@@ -40,6 +41,9 @@ export function QuestionBlock({ question, index }: QuestionBlockProps) {
           <Trash2 className="h-4 w-4" />
         </button>
       </div>
+
+      {media && <media.Editor uid={question.uid} text={question.content}
+        onChange={value => setQuestionContent(question.uid, value)} />}
 
       <div className="mt-3 space-y-2">
         {question.options.map((opt, oi) => (

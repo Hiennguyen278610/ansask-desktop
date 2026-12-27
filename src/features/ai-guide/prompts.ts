@@ -1,3 +1,4 @@
+import { media } from '@/platform/media';
 export const AI_PLATFORMS = [
   { name: 'Gemini', url: 'https://gemini.google.com/app' },
   { name: 'ChatGPT', url: 'https://chatgpt.com/' },
@@ -22,7 +23,7 @@ export const STEPS = [
   },
 ] as const;
 
-export const PROMPT_TEXT = `Bạn là một chuyên gia biên soạn đề kiểm tra trắc nghiệm học thuật chính xác.
+export const PROMPT_TEXT = (media?.imagePrompt ?? '') + `Bạn là một chuyên gia biên soạn đề kiểm tra trắc nghiệm học thuật chính xác.
 Dựa trên tài liệu được đính kèm (hoặc nội dung tôi cung cấp bên dưới), hãy tạo danh sách câu hỏi trắc nghiệm khách quan (mỗi câu có 4 lựa chọn, trong đó chỉ có đúng 1 lựa chọn đúng là "ans.*" và 3 lựa chọn sai là "ans.").
 
 YÊU CẦU ĐỊNH DẠNG ĐẦU RA:
@@ -36,7 +37,7 @@ ans.* <Nội dung lựa chọn Đúng>
 ans. <Nội dung lựa chọn sai>
 ans. <Nội dung lựa chọn sai>`;
 
-export const PROMPT_JSON = `Bạn là một chuyên gia biên soạn đề kiểm tra trắc nghiệm học thuật chính xác.
+export const PROMPT_JSON = (media?.imagePrompt ?? '') + `Bạn là một chuyên gia biên soạn đề kiểm tra trắc nghiệm học thuật chính xác.
 Dựa trên tài liệu được đính kèm (hoặc nội dung tôi cung cấp bên dưới), hãy tạo danh sách câu hỏi trắc nghiệm khách quan (mỗi câu có 4 lựa chọn, trong đó chỉ có đúng 1 lựa chọn đúng là "true" và 3 lựa chọn sai là "false").
 
 YÊU CẦU ĐỊNH DẠNG ĐẦU RA:

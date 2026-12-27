@@ -1,6 +1,7 @@
 mod commands;
 pub mod db;
 pub mod error;
+mod media;
 pub mod models;
 pub mod state;
 
@@ -20,6 +21,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            media::save_image,
+            media::read_image,
             commands::subject_list,
             commands::subject_create,
             commands::subject_rename,

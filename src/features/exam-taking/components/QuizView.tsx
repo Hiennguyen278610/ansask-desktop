@@ -1,3 +1,4 @@
+import { media } from '@/platform/media';
 import { forwardRef, useImperativeHandle, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { cn } from '@/shared/lib/cn';
@@ -50,12 +51,12 @@ export const QuizView = forwardRef<QuizViewHandle>((_, ref) => {
               style={{ transform: `translateY(${row.start}px)` }}
             >
               <div className="rounded-[var(--radius-lg)] bg-[var(--surface)] p-5 shadow-[var(--shadow-elevated)]">
-                <div className="flex items-start gap-2.5">
+                <div className="flex items-start gap-2.5" style={media?.layout(q.content)}>
                   <span className="shrink-0 rounded-[var(--radius-sm)] bg-[var(--surface-muted)] px-2 py-0.5 text-xs font-semibold text-[var(--text-muted)]">
                     Câu {row.index + 1}
                   </span>
                   <p className="whitespace-pre-wrap text-sm font-medium text-[var(--text)]">
-                    {q.content}
+                    {media ? <media.Content text={q.content} /> : q.content}
                   </p>
                 </div>
 

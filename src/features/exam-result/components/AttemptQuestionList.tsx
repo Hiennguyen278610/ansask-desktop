@@ -1,3 +1,4 @@
+import { media } from '@/platform/media';
 import { useMemo, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { CheckCircle2, MinusCircle, XCircle } from 'lucide-react';
@@ -76,12 +77,12 @@ export function AttemptQuestionList({
           >
             <div className="rounded-[var(--radius-lg)] bg-[var(--surface)] p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                <div className="flex min-w-0 flex-1 items-start gap-2.5" style={media?.layout(q.content)}>
                   <span className="shrink-0 rounded-[var(--radius-sm)] bg-[var(--surface-muted)] px-2 py-0.5 text-xs font-semibold text-[var(--text-muted)]">
                     Câu {index + 1}
                   </span>
                   <p className="whitespace-pre-wrap text-sm font-medium text-[var(--text)]">
-                    {q.content}
+                    {media ? <media.Content text={q.content} /> : q.content}
                   </p>
                 </div>
 
